@@ -1,0 +1,49 @@
+# Recommended keybindings for the software-factory plugin.
+#
+# Merge into your Herdr config (usually ~/.config/herdr/config.toml), then
+# run `herdr server reload-config` (or restart Herdr).
+#
+# Chords below were verified free against the Herdr 0.9.5 defaults.
+# Deliberate substitutions — the obvious letters are taken:
+#   s = settings, r = resize_mode, n = next_tab, t-adjacent: none
+#   (prefix+t is free even though prefix+tab cycles panes).
+#
+# Each action resolves its target project from, in order:
+#   1. the config file  project           (absolute path)
+#   2. the invoking pane's cwd            (focused_pane_cwd — so "cd into
+#      the project, press the binding" works with no config at all)
+# optional config files: task.md, task-slug, retro-slug
+# (herdr plugin config-dir herdr.software-factory)
+#
+# Output lands in the plugin log:
+#   herdr plugin log list --plugin herdr.software-factory
+
+[[keys.command]]
+key = "prefix+u"
+type = "plugin_action"
+command = "herdr.software-factory.factory-up"
+description = "factory: provision the team for the configured project"
+
+[[keys.command]]
+key = "prefix+d"
+type = "plugin_action"
+command = "herdr.software-factory.factory-down"
+description = "factory: tear the team down (--group --yes)"
+
+[[keys.command]]
+key = "prefix+t"
+type = "plugin_action"
+command = "herdr.software-factory.factory-task"
+description = "factory: dispatch task.md to the foreman"
+
+[[keys.command]]
+key = "prefix+i"
+type = "plugin_action"
+command = "herdr.software-factory.factory-status"
+description = "factory: team status"
+
+[[keys.command]]
+key = "prefix+y"
+type = "plugin_action"
+command = "herdr.software-factory.factory-retro"
+description = "factory: retro on the newest (or configured) task evidence"

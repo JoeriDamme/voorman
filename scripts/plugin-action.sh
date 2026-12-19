@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+#
+# plugin-action.sh — Herdr plugin action dispatcher for the software factory.
+#
+# Herdr invokes this with HERDR_PLUGIN_ACTION_ID=factory-<name> (manifest
+# actions pass the short name as $1). The action surface takes no CLI
+# arguments, so inputs come from the plugin config dir
+# ($HERDR_PLUGIN_CONFIG_DIR; falls back to ./.plugin-config for manual
+# testing outside Herdr):
+#
+#   project    absolute path of the target project (required by up/down/
+#              task/retro; status works without it)
+#   task.md    task text dispatched by the task action
+#   task-slug  optional slug override for the task action
+#   retro-slug optional task slug for the retro action (default: the
+#              newest directory under the project's .factory/)
+#
+# Output and exit codes go to the plugin log:
+#   herdr plugin log list --plugin herdr.software-factory
+#
+# Compatible with bash 3.2 (macOS system bash).
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+if [[ $# -gt 0 ]]; then
+  ACTION="$1"; shift
+else
+  ACTION="${HERDR_PLUGIN_ACTION_ID#factory-}"
+fi
+[[ -n "$ACTION" ]] || { echo "usage: plugin-action.sh <up|down|task|status|retro>" >&2; exit 2; }
+
+CONFIG_DIR="${HERDR_PLUGIN_CONFIG_DIR:-$ROOT/.plugin-config}"
+
+read_config() {
+  if [[ -f "$CONFIG_DIR/$1" ]]; then
+    head -n1 "$CONFIG_DIR/$1" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+  fi
+}
+
+require_project() {
+  if [[ -z "$project" || ! -d "$project" ]]; then
+    echo "error: no usable target project — neither configured nor derivable" >&2
+    echo "from the invoking pane. Write the project's absolute path to:" >&2
+    echo "  $CONFIG_DIR/project" >&2
+    echo "…or invoke the action from a pane whose cwd is the project." >&2
+    exit 1
+  fi
+}
+
+# Label resolution mirrors factory-up.sh: factory.toml's workspace_label
+# with {project} replaced by the project's basename.
+resolve_label() {
+  python3 "$ROOT/scripts/lib/factory-config.py" --project "$project" \
+    | jq -r '.factory.workspace_label'
+}
+
+project="$(read_config project)"
+project_source="config"
+# Fallback: the cwd of the pane that invoked the action — the common flow is
+# "cd into the project, press the binding", with no config to maintain.
+if [[ -z "$project" && -n "${HERDR_PLUGIN_CONTEXT_JSON:-}" ]] \
+   && command -v jq >/dev/null 2>&1; then
+  pane_cwd="$(jq -r '.context.focused_pane_cwd // empty' \
+    <<<"$HERDR_PLUGIN_CONTEXT_JSON" 2>/dev/null || true)"
+  if [[ -n "$pane_cwd" && -d "$pane_cwd" ]]; then
+    project="$pane_cwd"
+    project_source="invoking pane cwd"
+  fi
+fi
+[[ -n "$project" ]] && echo "project: $project (resolved from $project_source)"
+
+case "$ACTION" in
+  up)
+    require_project
+    exec "$ROOT/scripts/factory-up.sh" "$project"
+    ;;
+  down)
+    require_project
+    exec "$ROOT/scripts/factory-down.sh" "$(resolve_label)" --group --yes
+    ;;
+  task)
+    require_project
+    task_file="$CONFIG_DIR/task.md"
+    if [[ ! -s "$task_file" ]]; then
+      echo "error: no task text configured." >&2
+      echo "Write the task (markdown or plain text) to: $task_file" >&2
+      echo "Optionally set a slug in: $CONFIG_DIR/task-slug" >&2
+      exit 1
+    fi
+    slug="$(read_config task-slug)"
+    if [[ -n "$slug" ]]; then
+      exec "$ROOT/scripts/factory-task.sh" "$project" --task-file "$task_file" --slug "$slug"
+    else
+      exec "$ROOT/scripts/factory-task.sh" "$project" --task-file "$task_file"
+    fi
+    ;;
+  status)
+    if [[ -n "$project" && -d "$project" ]]; then
+      exec "$ROOT/scripts/factory-status.sh" "$(resolve_label)"
+    else
+      exec "$ROOT/scripts/factory-status.sh"
+    fi
+    ;;
+  retro)
+    require_project
+    slug="$(read_config retro-slug)"
+    if [[ -z "$slug" ]]; then
+      slug="$(ls -t "$project/.factory" 2>/dev/null | head -n1 || true)"
+    fi
+    if [[ -z "$slug" || ! -d "$project/.factory/$slug/reports" ]]; then
+      echo "error: no task evidence found under $project/.factory/." >&2
+      echo "Set the task slug in: $CONFIG_DIR/retro-slug" >&2
+      exit 1
+    fi
+    exec "$ROOT/scripts/factory-retro.sh" "$project" "$slug"
+    ;;
+  *)
+    echo "error: unknown action '$ACTION' (expected up|down|task|status|retro)" >&2
+    exit 2
+    ;;
+esac

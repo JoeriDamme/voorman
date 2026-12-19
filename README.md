@@ -97,6 +97,49 @@ Options: `--dry-run` (print the plan, change nothing, works offline),
 `--no-briefs` (start agents without their first prompt), `--label L`
 (override workspace label).
 
+## Herdr plugin
+
+This repo doubles as a Herdr plugin (`herdr-plugin.toml`): the same five
+scripts exposed as plugin actions — installable, keybindable, and
+runnable without cloning or remembering script paths.
+
+**Development (local link):**
+
+```bash
+herdr plugin link "$(pwd)"                                  # register this checkout
+herdr plugin action list --plugin herdr.software-factory
+herdr plugin action invoke herdr.software-factory.factory-status
+herdr plugin log list --plugin herdr.software-factory       # action output lands here
+```
+
+**Install from GitHub** (once the repo is public — add the `herdr-plugin`
+GitHub topic for marketplace discoverability):
+
+```bash
+herdr plugin install <owner>/herdr-software-factory
+```
+
+**Actions** (output and exit codes go to the plugin log):
+
+| Action | Wraps | Extra input (config dir) |
+|---|---|---|
+| `factory-up` | `factory-up.sh <project>` | — |
+| `factory-down` | `factory-down.sh <label> --group --yes` | — |
+| `factory-task` | `factory-task.sh <project> --task-file …` | `task.md`, optional `task-slug` |
+| `factory-status` | `factory-status.sh [label]` | — (works without a project) |
+| `factory-retro` | `factory-retro.sh <project> <slug>` | optional `retro-slug` (default: newest `.factory/` dir) |
+
+**Project resolution.** Actions take no CLI arguments. The target project
+comes from, in order: (1) the `project` file in the plugin config dir
+(`herdr plugin config-dir herdr.software-factory`), (2) the invoking
+pane's cwd (`focused_pane_cwd`) — so *cd into the project, press the
+binding* works with zero configuration. The config file wins when both
+exist; which source was used is echoed into the log.
+
+**Keybindings.** Plugins can't force bindings: merge
+`config/keys-snippet.toml` into your Herdr config
+(`~/.config/herdr/config.toml`) and adjust the chords if they collide.
+
 ## Configuration: `factory.toml`
 
 - `[factory]` — name, `workspace_label` (`{project}` = target dir basename),
@@ -184,7 +227,9 @@ else. See `retro/README.md` for the loop.
 - [x] Phase 3 — `factory-task.sh`: preflight, slug derivation, structured
       dispatch to the foreman, optional bounded-chunk `--watch` (verified
       end-to-end on a smoke run, 2026-12-19)
-- [ ] Phase 4 — Herdr plugin packaging (actions + keybindings, GitHub-installable)
+- [x] Phase 4 — Herdr plugin packaging: `herdr-plugin.toml` with five
+      actions, config-or-pane-cwd project resolution, keybinding snippet
+      (`config/`); verified end-to-end via `plugin link` + invoke
 - [ ] Phase 5 — sidebar snippets: `$role`/`$stage` rows, toasts, attention view
 - [x] Phase 6 — self-improvement: factory-retro.sh bundles run evidence; a
       retro agent proposes brief changes; a human reviews and applies (retro/)

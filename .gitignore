@@ -11,3 +11,6 @@ __pycache__/
 
 # Retro evidence bundles (ephemeral; canonical copies live in the project)
 retro/inbox/
+
+# Plugin config fallback for manual testing outside Herdr
+.plugin-config/

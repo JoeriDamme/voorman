@@ -1,0 +1,49 @@
+# Herdr plugin manifest — the software factory as an installable package.
+#
+# Link for local development:   herdr plugin link <this directory>
+# Install from GitHub (once the repo is public, tagged `herdr-plugin`):
+#   herdr plugin install <owner>/herdr-software-factory
+#
+# Actions resolve their target project from, in order:
+#   1. the config file "project" (herdr plugin config-dir
+#      herdr.software-factory; absolute path)
+#   2. the invoking pane's cwd (focused_pane_cwd in HERDR_PLUGIN_CONTEXT_JSON)
+#      — so "cd into the project, press the binding" works with no config
+# Other config files (all optional):
+#   task.md    task text for the task action
+#   task-slug  slug override for the task action
+#   retro-slug task slug for the retro action (default: newest .factory/ dir)
+#
+# Action output goes to the plugin log: herdr plugin log list --plugin herdr.software-factory
+
+id = "herdr.software-factory"
+name = "Software Factory"
+version = "0.1.0"
+min_herdr_version = "0.7.0"
+description = "Provision and run a standing team of role-based coding agents (foreman + architect, developers, reviewer, QA, docs) for a project."
+platforms = ["linux", "macos"]
+
+[[actions]]
+id = "factory-up"
+title = "Factory: provision the team"
+command = ["scripts/plugin-action.sh", "up"]
+
+[[actions]]
+id = "factory-down"
+title = "Factory: tear down the team"
+command = ["scripts/plugin-action.sh", "down"]
+
+[[actions]]
+id = "factory-task"
+title = "Factory: dispatch the task"
+command = ["scripts/plugin-action.sh", "task"]
+
+[[actions]]
+id = "factory-status"
+title = "Factory: team status"
+command = ["scripts/plugin-action.sh", "status"]
+
+[[actions]]
+id = "factory-retro"
+title = "Factory: run a retro"
+command = ["scripts/plugin-action.sh", "retro"]
