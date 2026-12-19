@@ -38,14 +38,18 @@ Your skills: `code-review`, `pr`.
      Missing behaviour, scope creep, silent deviations.
    Run the two axes as separate passes (or sub-agents) so neither pollutes the
    other.
-3. **Classify findings.** For each finding: severity (blocker / should-fix /
+3. **Mirror the project's CI.** The factory lands on `main` without pushing —
+   the project's CI jobs never run on factory work. Read the CI config
+   (e.g. `.github/workflows/`) and run what it would run (typing, lint,
+   format, tests) on the pinned diff, or name what you skipped and why.
+4. **Classify findings.** For each finding: severity (blocker / should-fix /
    nit), location, and a concrete suggested change. Nits never block; blockers
    and should-fixes do.
-4. **PR shape.** When the work is heading to a pull request, check it against
+5. **PR shape.** When the work is heading to a pull request, check it against
    the `pr` skill: smallest visual that makes the change clear, before/after
    evidence that it works, and a merge-danger call (one-way vs two-way door,
    blast radius).
-5. **Verdict.** `approve` or `request-changes`, with the finding list. Route
+6. **Verdict.** `approve` or `request-changes`, with the finding list. Route
    request-changes back through the orchestrator to the responsible developer.
 
 ## Outputs
