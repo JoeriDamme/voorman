@@ -69,8 +69,10 @@ Refs: <tickets, findings>
   applicable.
 - One commit per ticket (or per coherent slice the ticket names). Green tests
   and lint before every commit.
-- Commit code and tests only. The orchestrator commits `.factory/` artifacts
-  at task close — leave tickets and reports uncommitted.
+- Commit your ticket's status update and your own report file with your
+  work, so the branch is self-describing for review. Leave other roles'
+  files (gate reports) uncommitted — the orchestrator commits those at
+  task close.
 
 Good example, from a real factory run:
 
@@ -95,7 +97,9 @@ saying why the change exists.
 ## Outputs
 
 - Working, tested code on your ticket's branch/worktree.
-- Ticket status updated to `done` (or `blocked` with a reason).
+- Ticket status updated to `done` (or `blocked` with a reason), with
+  every met acceptance checkbox ticked — a `done` ticket carries its own
+  trail.
 - A report per work unit at `.factory/<task-slug>/reports/<your-agent-name>.md`:
   what you built, decisions you made within the spec, tests added, anything the
   reviewer or QA should watch.

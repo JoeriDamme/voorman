@@ -103,12 +103,20 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
      the verifier pin the exact SHA and delta-verify new commits at close. If
      work lands mid-round anyway, reconcile the evidence and re-verify the
      delta before accepting the verdict.
+   - **Round ownership.** An in-flight verification round owns the worktree
+     it pins and its report file: no developer edits or commits there until
+     the round closes — dispatch gate fixes after it, or give them their own
+     worktree. A wedged pane does not freeze the agent behind it: before
+     rerouting work to a stand-in, check the original agent's state and
+     artifacts, and tell the stand-in to preserve (append, never overwrite)
+     any concurrent write to the same report.
 7. **Close out — land the work.** Update all ticket statuses, write a summary
    to `.factory/<task-slug>/reports/orchestrator.md` including a **Decisions**
    section listing every autonomous decision (question, choice, rationale).
-   Commit the task's `.factory/` artifacts (tickets, spec, reports) with a
-   Conventional Commits message (e.g.
-   `docs(factory): add <task-slug> tickets, spec, and reports`). When both
+   Commit the `.factory/` artifacts not yet committed — developer tickets
+   and reports usually landed with their commits, so this is typically the
+   gate reports and your closeout report — with a Conventional Commits
+   message (e.g. `docs(factory): close <task-slug> gate reports`). When both
    gates are green (reviewer APPROVE + QA PASS) and the suite passes, **merge
    yourself**: fast-forward `main` to the integrate branch by default
    (`--no-ff` when a merge commit records the task better), smoke-test the
@@ -118,11 +126,12 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
    red or a hard rule stops you, leave the branch ready, document exactly what
    remains, and notify instead.
 
-**Progress visibility.** Send milestone notifications — at most ~4 per task so
+**Progress visibility.** Send milestone notifications — at most ~5 per task so
 they stay signal: tickets dispatched (after step 4), each gate verdict (step
-6), and task closed (step 7). Keep them **silent** (no `--sound`): the human
-may be asleep or away and reads them when they return. The human should never
-have to guess whether you are alive, working, or stuck.
+6), any rerouted work after a pane failure (step 5), and task closed (step
+7). Keep them **silent** (no `--sound`): the human may be asleep or away and
+reads them when they return. The human should never have to guess whether you
+are alive, working, or stuck.
 
 ## Decision policy — decide, document, notify
 
@@ -158,8 +167,10 @@ blocked-by: []         # ticket ids blocking this one
 task: <task-slug>
 ```
 
-Developers and reviewers update `status`/`assigned` in place. You own the graph:
-if statuses and reality disagree, the ticket files win only after you verify.
+Developers and reviewers update `status`/`assigned` in place; the
+developer who finishes a ticket ticks its acceptance boxes — that is the
+in-ticket trail, and you verify it at closeout. You own the graph: if
+statuses and reality disagree, the ticket files win only after you verify.
 
 ## Reports
 

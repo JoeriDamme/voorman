@@ -124,8 +124,9 @@ no script changes needed.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/):
   imperative subject ≤72 chars, body explains WHY then WHAT, ticket refs in a
   `Refs:` footer. The full rules live in the role briefs.
-- The orchestrator commits the task's `.factory/` artifacts (tickets, spec,
-  reports) to the project repo at task close.
+- Developers commit their ticket status and report with their work; the
+  orchestrator commits the remaining `.factory/` artifacts (spec if still
+  uncommitted, gate reports, closeout report) at task close.
 - **Autonomy:** the factory runs unattended as often as attended. Agents never
   block on a human question — they decide with their best judgement, document
   the decision (question, options, rationale, reversal path) in spec/tickets/
