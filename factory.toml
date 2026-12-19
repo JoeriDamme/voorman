@@ -1,5 +1,5 @@
 # ============================================================================
-# herdr-software-factory blueprint
+# voorman blueprint
 #
 # Parsed and validated by scripts/lib/factory-config.py (needs python3 >= 3.11).
 # Edit roles, agent kinds, and the team layout here — the provisioning scripts
@@ -7,7 +7,7 @@
 # ============================================================================
 
 [factory]
-name = "herdr-software-factory"
+name = "voorman"
 
 # Workspace label created by factory-up. `{project}` is replaced with the
 # basename of the target project directory passed to factory-up.

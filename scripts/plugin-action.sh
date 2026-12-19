@@ -16,7 +16,7 @@
 #              newest directory under the project's .factory/)
 #
 # Output and exit codes go to the plugin log:
-#   herdr plugin log list --plugin herdr.software-factory
+#   herdr plugin log list --plugin voorman.team
 #
 # Compatible with bash 3.2 (macOS system bash).
 

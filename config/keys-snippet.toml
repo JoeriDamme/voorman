@@ -1,4 +1,4 @@
-# Recommended keybindings for the software-factory plugin.
+# Recommended keybindings for Voorman.
 #
 # Merge into your Herdr config (usually ~/.config/herdr/config.toml), then
 # run `herdr server reload-config` (or restart Herdr).
@@ -13,37 +13,37 @@
 #   2. the invoking pane's cwd            (focused_pane_cwd — so "cd into
 #      the project, press the binding" works with no config at all)
 # optional config files: task.md, task-slug, retro-slug
-# (herdr plugin config-dir herdr.software-factory)
+# (herdr plugin config-dir voorman.team)
 #
 # Output lands in the plugin log:
-#   herdr plugin log list --plugin herdr.software-factory
+#   herdr plugin log list --plugin voorman.team
 
 [[keys.command]]
 key = "prefix+u"
 type = "plugin_action"
-command = "herdr.software-factory.factory-up"
+command = "voorman.team.factory-up"
 description = "factory: provision the team for the configured project"
 
 [[keys.command]]
 key = "prefix+d"
 type = "plugin_action"
-command = "herdr.software-factory.factory-down"
+command = "voorman.team.factory-down"
 description = "factory: tear the team down (--group --yes)"
 
 [[keys.command]]
 key = "prefix+t"
 type = "plugin_action"
-command = "herdr.software-factory.factory-task"
+command = "voorman.team.factory-task"
 description = "factory: dispatch task.md to the foreman"
 
 [[keys.command]]
 key = "prefix+i"
 type = "plugin_action"
-command = "herdr.software-factory.factory-status"
+command = "voorman.team.factory-status"
 description = "factory: team status"
 
 [[keys.command]]
 key = "prefix+y"
 type = "plugin_action"
-command = "herdr.software-factory.factory-retro"
+command = "voorman.team.factory-retro"
 description = "factory: retro on the newest (or configured) task evidence"

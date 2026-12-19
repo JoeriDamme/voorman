@@ -1,8 +1,9 @@
-# herdr-software-factory
+# voorman
 
-Configure [Herdr](https://herdr.dev) as a **software factory**: a standing team
-of coding agents, each with a development-team role, provisioned from a single
-blueprint and coordinated by a foreman agent.
+**Voorman** (Dutch for *foreman*) turns [Herdr](https://herdr.dev) into a
+software factory: a standing team of coding agents, each with a
+development-team role, provisioned from a single blueprint and coordinated by
+a foreman agent.
 
 ```
                         ┌──────────────────────────────┐
@@ -107,16 +108,16 @@ runnable without cloning or remembering script paths.
 
 ```bash
 herdr plugin link "$(pwd)"                                  # register this checkout
-herdr plugin action list --plugin herdr.software-factory
-herdr plugin action invoke herdr.software-factory.factory-status
-herdr plugin log list --plugin herdr.software-factory       # action output lands here
+herdr plugin action list --plugin voorman.team
+herdr plugin action invoke voorman.team.factory-status
+herdr plugin log list --plugin voorman.team       # action output lands here
 ```
 
-**Install from GitHub** (once the repo is public — add the `herdr-plugin`
-GitHub topic for marketplace discoverability):
+**Install from GitHub** (the repo is public and carries the `herdr-plugin`
+topic, so it is listed on the [marketplace](https://herdr.dev/plugins/)):
 
 ```bash
-herdr plugin install <owner>/herdr-software-factory
+herdr plugin install JoeriDamme/voorman
 ```
 
 **Actions** (output and exit codes go to the plugin log):
@@ -131,7 +132,7 @@ herdr plugin install <owner>/herdr-software-factory
 
 **Project resolution.** Actions take no CLI arguments. The target project
 comes from, in order: (1) the `project` file in the plugin config dir
-(`herdr plugin config-dir herdr.software-factory`), (2) the invoking
+(`herdr plugin config-dir voorman.team`), (2) the invoking
 pane's cwd (`focused_pane_cwd`) — so *cd into the project, press the
 binding* works with zero configuration. The config file wins when both
 exist; which source was used is echoed into the log.

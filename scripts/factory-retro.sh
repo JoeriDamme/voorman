@@ -83,7 +83,7 @@ hr::info "Evidence bundle: $BUNDLE"
 prompt_file="$(mktemp)"
 trap 'rm -f "$prompt_file"' EXIT
 cat > "$prompt_file" <<EOF
-You are the retro agent for the herdr-software-factory repo at $ROOT.
+You are the retro agent for the voorman repo at $ROOT.
 
 Run a retrospective on factory run $SLUG (project: $PROJECT, date: $DATE).
 

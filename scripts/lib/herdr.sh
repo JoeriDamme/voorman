@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared helpers for the herdr-software-factory scripts. Source this file;
+# Shared helpers for the Voorman scripts. Source this file;
 # do not execute it.
 #
 # All helpers assume: herdr CLI + jq on PATH, a running Herdr server, and
@@ -7,7 +7,7 @@
 # stderr and exit 1; usage errors exit 2.
 
 # Marker source for metadata this factory reports to Herdr (sidebar tokens).
-FACTORY_META_SOURCE="herdr-software-factory"
+FACTORY_META_SOURCE="voorman"
 
 hr::die() {
   printf 'error: %s\n' "$*" >&2
