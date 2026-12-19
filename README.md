@@ -22,6 +22,38 @@ back. Engineering discipline comes from
 [Matt Pocock's skills](https://github.com/mattpocock/skills); Herdr control
 comes from [Herdr's agent skill](https://herdr.dev/tui/docs/agent-skill/).
 
+## Quick start
+
+**As a Herdr plugin** — no clone, three steps to a working team:
+
+```bash
+herdr plugin install JoeriDamme/voorman   # once per machine
+```
+
+In a Herdr pane, `cd` into your project, then provision the team:
+
+```bash
+herdr plugin action invoke voorman.team.factory-up
+```
+
+Give it work — write the task text to `.factory/task.md` in the project — then:
+
+```bash
+herdr plugin action invoke voorman.team.factory-task
+```
+
+The foreman takes it from there: decompose, delegate, gate, report. Watch the
+sidebar for the phase and milestone toasts, or ask for the table:
+`herdr plugin action invoke voorman.team.factory-status`.
+
+- **First time on this machine?** Read [Prerequisites](#prerequisites) and
+  [Skill setup](#skill-setup) below — or just run
+  `herdr plugin action invoke voorman.team.factory-doctor`, which checks
+  all of it and prints a fix hint per gap.
+- **Prefer keystrokes?** Merge `config/keys-snippet.toml` into your Herdr
+  config once (see [Herdr plugin](#herdr-plugin)): `prefix+u` provisions,
+  `prefix+t` dispatches, `prefix+i` reports status.
+
 ## How it maps to Herdr
 
 | Herdr concept | Factory use |
@@ -41,6 +73,9 @@ comes from [Herdr's agent skill](https://herdr.dev/tui/docs/agent-skill/).
 - At least one supported coding agent CLI installed (default kind:
   `opencode`; see `factory.toml` for all kinds Herdr supports).
 - Skills (see below).
+
+Uncertain? `scripts/factory-doctor.sh` (or the `factory-doctor` plugin
+action) checks every prerequisite above and prints a fix hint per gap.
 
 ## Skill setup
 
@@ -72,7 +107,10 @@ Role → skill mapping (declared per role in `factory.toml`):
 Role briefs tell agents to **read the SKILL.md and follow it themselves** —
 user-invoked slash commands are not required; the agent executes the process.
 
-## Quick start
+## Quick start from the repo
+
+For developing Voorman itself, or when you prefer plain scripts over the
+plugin surface:
 
 ```bash
 # 1. Provision the factory in a project (fresh workspace = canonical layout):
@@ -126,9 +164,10 @@ herdr plugin install JoeriDamme/voorman
 |---|---|---|
 | `factory-up` | `factory-up.sh <project>` | — |
 | `factory-down` | `factory-down.sh <label> --group --yes` | — |
-| `factory-task` | `factory-task.sh <project> --task-file …` | `task.md`, optional `task-slug` |
+| `factory-task` | `factory-task.sh <project> --task-file …` | task text: `.factory/task.md` in the project (preferred) or `task.md` in the config dir; optional `task-slug` |
 | `factory-status` | `factory-status.sh [label]` | — (works without a project) |
 | `factory-retro` | `factory-retro.sh <project> <slug>` | optional `retro-slug` (default: newest `.factory/` dir) |
+| `factory-doctor` | `factory-doctor.sh` | — (checks deps, server, skills, blueprint) |
 
 **Project resolution.** Actions take no CLI arguments. The target project
 comes from, in order: (1) the `project` file in the plugin config dir

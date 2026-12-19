@@ -12,8 +12,9 @@
 #   1. the config file  project           (absolute path)
 #   2. the invoking pane's cwd            (focused_pane_cwd — so "cd into
 #      the project, press the binding" works with no config at all)
-# optional config files: task.md, task-slug, retro-slug
-# (herdr plugin config-dir voorman.team)
+# optional config files: task-slug, retro-slug (herdr plugin
+# config-dir voorman.team). The task action reads the project's own
+# .factory/task.md first, then task.md in the config dir.
 #
 # Output lands in the plugin log:
 #   herdr plugin log list --plugin voorman.team
