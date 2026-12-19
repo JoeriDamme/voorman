@@ -52,23 +52,24 @@ Herdr running? Continue below — the
 
 ## Quick start
 
-**As a Herdr plugin** — no clone, three steps to a working team:
+**As a Herdr plugin** — from `cd` to dispatched in one command:
 
 ```bash
 herdr plugin install JoeriDamme/voorman   # once per machine
 ```
 
-In a Herdr pane (the terminal inside the TUI), `cd` into your project, then provision the team:
+In a Herdr pane (the terminal inside the TUI), `cd` into your project,
+write the task, and start everything:
 
 ```bash
-herdr plugin action invoke voorman.team.factory-up
+mkdir -p .factory
+echo "Add rate limiting to the API" > .factory/task.md
+herdr plugin action invoke voorman.team.factory-start
 ```
 
-Give it work — write the task text to `.factory/task.md` in the project — then:
-
-```bash
-herdr plugin action invoke voorman.team.factory-task
-```
+`factory-start` checks the setup, provisions the team, and dispatches the
+task. No task yet? Run `factory-start` anyway — the team comes up, and
+`factory-task` dispatches whenever you're ready.
 
 The foreman takes it from there: decompose, delegate, gate, report. Watch the
 sidebar for the phase and milestone toasts, or ask for the table:
@@ -190,6 +191,7 @@ herdr plugin install JoeriDamme/voorman
 
 | Action | Wraps | Extra input (config dir) |
 |---|---|---|
+| `factory-start` | doctor + `factory-up.sh` + `factory-task.sh` | task text: `.factory/task.md` in the project (preferred) or `task.md` in the config dir |
 | `factory-up` | `factory-up.sh <project>` | — |
 | `factory-down` | `factory-down.sh <label> --group --yes` | — |
 | `factory-task` | `factory-task.sh <project> --task-file …` | task text: `.factory/task.md` in the project (preferred) or `task.md` in the config dir; optional `task-slug` |

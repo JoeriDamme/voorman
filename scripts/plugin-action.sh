@@ -17,7 +17,9 @@
 #   retro-slug optional task slug for the retro action (default: the
 #              newest directory under the project's .factory/)
 #
-# Actions: up, down, task, status, retro, doctor.
+# Actions: start, up, down, task, status, retro, doctor.
+#   factory-start chains doctor + up + task — the quick start in one
+#   command; the others are the individual steps.
 # Output and exit codes go to the plugin log:
 #   herdr plugin log list --plugin voorman.team
 #
@@ -32,7 +34,7 @@ if [[ $# -gt 0 ]]; then
 else
   ACTION="${HERDR_PLUGIN_ACTION_ID#factory-}"
 fi
-[[ -n "$ACTION" ]] || { echo "usage: plugin-action.sh <up|down|task|status|retro|doctor>" >&2; exit 2; }
+[[ -n "$ACTION" ]] || { echo "usage: plugin-action.sh <start|up|down|task|status|retro|doctor>" >&2; exit 2; }
 
 CONFIG_DIR="${HERDR_PLUGIN_CONFIG_DIR:-$ROOT/.plugin-config}"
 
@@ -59,6 +61,19 @@ resolve_label() {
     | jq -r '.factory.workspace_label'
 }
 
+# Chosen task file: project-local first (drop .factory/task.md into the
+# repo — no config dir to discover), config dir as the alternative.
+# Prints the path when one exists, nothing otherwise.
+resolve_task_file() {
+  local f="$project/.factory/task.md"
+  if [[ ! -s "$f" ]]; then
+    f="$CONFIG_DIR/task.md"
+  fi
+  if [[ -s "$f" ]]; then
+    printf '%s\n' "$f"
+  fi
+}
+
 project="$(read_config project)"
 project_source="config"
 # Fallback: the cwd of the pane that invoked the action — the common flow is
@@ -75,6 +90,32 @@ fi
 [[ -n "$project" ]] && echo "project: $project (resolved from $project_source)"
 
 case "$ACTION" in
+  start)
+    require_project
+    echo "== 1/3 setup check =="
+    if ! "$ROOT/scripts/factory-doctor.sh"; then
+      echo "" >&2
+      echo "Setup has problems — fix the FAIL lines above, then re-run factory-start." >&2
+      exit 1
+    fi
+    echo "== 2/3 provision =="
+    "$ROOT/scripts/factory-up.sh" "$project"
+    echo "== 3/3 task =="
+    task_file="$(resolve_task_file)"
+    if [[ -z "$task_file" ]]; then
+      echo "Team is up, but there is no task to dispatch."
+      echo "Write the task to: $project/.factory/task.md"
+      echo "Then dispatch:    herdr plugin action invoke voorman.team.factory-task"
+      exit 0
+    fi
+    echo "task: $task_file"
+    slug="$(read_config task-slug)"
+    if [[ -n "$slug" ]]; then
+      exec "$ROOT/scripts/factory-task.sh" "$project" --task-file "$task_file" --slug "$slug"
+    else
+      exec "$ROOT/scripts/factory-task.sh" "$project" --task-file "$task_file"
+    fi
+    ;;
   up)
     require_project
     exec "$ROOT/scripts/factory-up.sh" "$project"
@@ -85,14 +126,8 @@ case "$ACTION" in
     ;;
   task)
     require_project
-    # Preferred input is project-local (drop .factory/task.md into the
-    # repo — no config dir to discover); the plugin config dir keeps
-    # working as the alternative.
-    task_file="$project/.factory/task.md"
-    if [[ ! -s "$task_file" ]]; then
-      task_file="$CONFIG_DIR/task.md"
-    fi
-    if [[ ! -s "$task_file" ]]; then
+    task_file="$(resolve_task_file)"
+    if [[ -z "$task_file" ]]; then
       echo "error: no task text found." >&2
       echo "Write the task (markdown or plain text) to one of:" >&2
       echo "  $project/.factory/task.md   (project-local, preferred)" >&2
@@ -132,7 +167,7 @@ case "$ACTION" in
     exec "$ROOT/scripts/factory-retro.sh" "$project" "$slug"
     ;;
   *)
-    echo "error: unknown action '$ACTION' (expected up|down|task|status|retro|doctor)" >&2
+    echo "error: unknown action '$ACTION' (expected start|up|down|task|status|retro|doctor)" >&2
     exit 2
     ;;
 esac
