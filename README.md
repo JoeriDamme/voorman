@@ -22,6 +22,34 @@ back. Engineering discipline comes from
 [Matt Pocock's skills](https://github.com/mattpocock/skills); Herdr control
 comes from [Herdr's agent skill](https://herdr.dev/tui/docs/agent-skill/).
 
+## New to Herdr?
+
+Voorman runs inside [Herdr](https://herdr.dev), a mouse-first terminal
+workspace manager for coding agents. If you've never used it, install and
+start it once:
+
+```bash
+curl -fsSL https://herdr.dev/install.sh | sh   # or: brew install herdr
+cd ~/code/my-project && herdr                  # TUI opens, workspace created
+```
+
+Four facts cover the rest:
+
+- **Mouse-first**: click panes and tabs, right-click for menus — no
+  keybindings required.
+- A **pane** is a terminal inside the TUI — that's where you type `cd` and
+  commands; the quick start below resolves your project from the pane you
+  invoke actions from.
+- Panes keep running when you close the terminal: detach with `prefix+q`
+  (`ctrl+b`, then `q`), reattach with `herdr`. `prefix+?` lists every live
+  binding.
+- Herdr **detects coding agents** in panes and shows their state in the
+  sidebar — the team's progress is visible at a glance (see
+  [Sidebar and toasts](#sidebar-and-toasts)).
+
+Herdr running? Continue below — the
+[docs](https://herdr.dev/tui/docs/) go deeper on everything above.
+
 ## Quick start
 
 **As a Herdr plugin** — no clone, three steps to a working team:
@@ -30,7 +58,7 @@ comes from [Herdr's agent skill](https://herdr.dev/tui/docs/agent-skill/).
 herdr plugin install JoeriDamme/voorman   # once per machine
 ```
 
-In a Herdr pane, `cd` into your project, then provision the team:
+In a Herdr pane (the terminal inside the TUI), `cd` into your project, then provision the team:
 
 ```bash
 herdr plugin action invoke voorman.team.factory-up
