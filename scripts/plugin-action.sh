@@ -78,14 +78,29 @@ project="$(read_config project)"
 project_source="config"
 # Fallback: the cwd of the pane that invoked the action — the common flow is
 # "cd into the project, press the binding", with no config to maintain.
+# Herdr serializes PluginInvocationContext flat ({"focused_pane_cwd": …, …});
+# the nested .context shape only appears in event receipts, so read flat
+# first and keep nested as tolerance.
 if [[ -z "$project" && -n "${HERDR_PLUGIN_CONTEXT_JSON:-}" ]] \
    && command -v jq >/dev/null 2>&1; then
-  pane_cwd="$(jq -r '.context.focused_pane_cwd // empty' \
+  pane_cwd="$(jq -r '(.focused_pane_cwd // .context.focused_pane_cwd) // empty' \
     <<<"$HERDR_PLUGIN_CONTEXT_JSON" 2>/dev/null || true)"
   if [[ -n "$pane_cwd" && -d "$pane_cwd" ]]; then
     project="$pane_cwd"
     project_source="invoking pane cwd"
   fi
+fi
+# A pane's cwd is where its shell STARTED; bare shells without shell
+# integration never report `cd`. When that lands on $HOME, an action would
+# silently provision the user's home directory — ignore the pane instead
+# and let require_project point at the pin route. An explicit config pin
+# to $HOME stays the user's own choice and is not second-guessed.
+if [[ -n "$project" && "$project_source" == "invoking pane cwd" ]] \
+   && [[ "$project" == "$HOME" || "$project" == "$HOME/" ]]; then
+  echo "warning: the invoking pane reports cwd $project — your home directory." >&2
+  echo "Panes without shell integration do not track cd, so this cwd is likely" >&2
+  echo "stale. Ignoring it for this action." >&2
+  project=""
 fi
 [[ -n "$project" ]] && echo "project: $project (resolved from $project_source)"
 
