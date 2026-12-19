@@ -69,10 +69,11 @@ Refs: <tickets, findings>
   applicable.
 - One commit per ticket (or per coherent slice the ticket names). Green tests
   and lint before every commit.
-- Commit your ticket's status update and your own report file with your
-  work, so the branch is self-describing for review. Leave other roles'
-  files (gate reports) uncommitted — the orchestrator commits those at
-  task close.
+- Update your ticket's status and tick its acceptance boxes in place, and
+  write your report to the task's `.factory/<task-slug>/reports/` — at the
+  path your dispatch prompt gives (in parallel-worktree mode that is the
+  main repo, not your worktree). The orchestrator commits `.factory/`
+  artifacts at task close; your branch carries the work itself.
 
 Good example, from a real factory run:
 

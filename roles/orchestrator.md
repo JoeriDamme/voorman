@@ -113,9 +113,8 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
 7. **Close out — land the work.** Update all ticket statuses, write a summary
    to `.factory/<task-slug>/reports/orchestrator.md` including a **Decisions**
    section listing every autonomous decision (question, choice, rationale).
-   Commit the `.factory/` artifacts not yet committed — developer tickets
-   and reports usually landed with their commits, so this is typically the
-   gate reports and your closeout report — with a Conventional Commits
+   Commit the `.factory/` artifacts — tickets, spec, developer reports,
+   gate reports, and your closeout report — with a Conventional Commits
    message (e.g. `docs(factory): close <task-slug> gate reports`). When both
    gates are green (reviewer APPROVE + QA PASS) and the suite passes, **merge
    yourself**: fast-forward `main` to the integrate branch by default

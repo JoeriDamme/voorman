@@ -124,9 +124,9 @@ no script changes needed.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/):
   imperative subject ≤72 chars, body explains WHY then WHAT, ticket refs in a
   `Refs:` footer. The full rules live in the role briefs.
-- Developers commit their ticket status and report with their work; the
-  orchestrator commits the remaining `.factory/` artifacts (spec if still
-  uncommitted, gate reports, closeout report) at task close.
+- `.factory/` artifacts (tickets, spec, reports) are written in place — at
+  the path the dispatch prompt gives, which in parallel-worktree mode is
+  the main repo — and committed by the orchestrator at task close.
 - Before committing brief or script changes, run `scripts/check.sh`
   (syntax + blueprint validation; shellcheck when installed).
 - **Autonomy:** the factory runs unattended as often as attended. Agents never
