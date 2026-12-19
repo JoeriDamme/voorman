@@ -119,6 +119,11 @@ no script changes needed.
   replies carry one-line pointers to these files.
 - Parallel development happens in Git worktrees the foreman creates
   (`herdr worktree create`), one per developer.
+- Commits follow [Conventional Commits](https://www.conventionalcommits.org/):
+  imperative subject ≤72 chars, body explains WHY then WHAT, ticket refs in a
+  `Refs:` footer. The full rules live in the role briefs.
+- The orchestrator commits the task's `.factory/` artifacts (tickets, spec,
+  reports) to the project repo at task close.
 
 ## Troubleshooting
 
@@ -139,6 +144,8 @@ no script changes needed.
 ## Roadmap
 
 - [x] Phase 0–2 — blueprint, role briefs, provisioning/teardown/status scripts
+- [x] Run feedback (fib-cli, 2026-12-19) — commit discipline in briefs,
+      chunked bounded waits + escalation for the orchestrator
 - [ ] Phase 3 — `factory-task.sh`: foreman-driven ticket pipeline end-to-end
 - [ ] Phase 4 — Herdr plugin packaging (actions + keybindings, GitHub-installable)
 - [ ] Phase 5 — sidebar snippets: `$role`/`$stage` rows, toasts, attention view

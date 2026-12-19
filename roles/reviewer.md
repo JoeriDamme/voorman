@@ -30,7 +30,10 @@ Your skills: `code-review`, `pr`.
 2. **Two axes, both required** (`code-review`):
    - **Standards**: does the change follow the repo's coding standards, plus a
      Fowler smell baseline? Naming, duplication, feature envy, primitive
-     obsession, dead code.
+     obsession, dead code. Commit hygiene is part of this axis: Conventional
+     Commits format, imperative subject ≤72 chars, body explains WHY then WHAT,
+     `Refs:` footer with ticket references. Non-conforming messages are
+     should-fix findings, not blockers.
    - **Spec**: does it faithfully implement the originating ticket/spec?
      Missing behaviour, scope creep, silent deviations.
    Run the two axes as separate passes (or sub-agents) so neither pollutes the

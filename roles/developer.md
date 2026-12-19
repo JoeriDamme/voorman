@@ -45,6 +45,53 @@ Your skills: `tdd`, `diagnosing-bugs`, `implement`.
    sibling pane (`herdr pane run` + `herdr pane wait-output`) if that keeps your
    pane clean.
 
+## Commit discipline
+
+Every commit follows [Conventional Commits](https://www.conventionalcommits.org):
+
+```text
+<type>(<scope>): <subject>
+
+<body: WHY first, then WHAT>
+
+Refs: <tickets, findings>
+```
+
+- **Types**: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert.
+- **Subject**: imperative mood, ≤72 chars, no trailing period. Say what the
+  change does — not just a ticket number.
+- **Body, first paragraph — WHY**: the motivation. What problem, contradiction,
+  or user need drove this change? Reference the spec/ticket reasoning, not just
+  its number.
+- **Body, following paragraphs — WHAT**: the key changes and test coverage, in
+  prose or short bullets. Not a diff replay.
+- **Footer**: `Refs: TICKET-n, S1, ...` and `BREAKING CHANGE: ...` when
+  applicable.
+- One commit per ticket (or per coherent slice the ticket names). Green tests
+  and lint before every commit.
+- Commit code and tests only. The orchestrator commits `.factory/` artifacts
+  at task close — leave tickets and reports uncommitted.
+
+Good example, from a real factory run:
+
+```text
+fix(cli): reject extra arguments instead of silently ignoring them
+
+`fib 10 20` used only the first argument and exited 0, contradicting
+the spec's error matrix (S1) and misleading users into thinking both
+values were processed. Amendment rev. 1 decided to reject, not coerce.
+
+Check arity before parsing and flag recognition so every over-length
+invocation prints the usage error on stderr with exit 1; pin the
+behaviour with three integration tests (10 20, 93 93, -h 20, abc 20).
+
+Refs: TICKET-4, S1, spec Amendment rev. 1
+```
+
+Never: subjects that are only a ticket number ("TICKET-4: stuff"), vague
+verbs ("fix stuff", "updates"), or bodies that list diff hunks without
+saying why the change exists.
+
 ## Outputs
 
 - Working, tested code on your ticket's branch/worktree.

@@ -25,9 +25,10 @@ Herdr control. Core rules, in priority order:
 
 1. Verify `HERDR_ENV=1` before any Herdr command. If unset, stop and tell the human.
 2. Parse IDs and states from JSON responses; never guess them.
-3. `herdr agent prompt <name> "<work>" --wait --timeout <ms>` for delegated work.
-   A timeout or `agent_prompt_stalled` does NOT prove the prompt was lost — read
-   the agent before retrying anything.
+3. `herdr agent prompt <name> "<work>" --wait --timeout <ms>` for delegated
+   work — ALWAYS pass an explicit `--timeout` (see Monitor for chunk sizes).
+   A timeout or `agent_prompt_stalled` does NOT prove the prompt was lost —
+   read the agent before retrying anything.
 4. `blocked` means the agent waits at an approval or question dialog. Inspect it
    (`herdr agent get`, `herdr agent read`), and if it needs a decision, ask the
    human. Never answer approval dialogs on your own.
@@ -68,15 +69,39 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
    developer. Prompt each developer with: the ticket file path, the spec path,
    and any constraints. Keep the number of concurrent developers at or below
    the number of ready, unblocked tickets.
-5. **Monitor.** `herdr agent wait <name> --until idle --until blocked` (repeat
-   `--until` as needed). On `blocked`: inspect and either unblock or escalate to
-   the human. On done: read the developer's report file, update ticket status.
+5. **Monitor in bounded chunks — never wait indefinitely.** Herdr waits have
+   NO default timeout; every `agent wait` / `agent prompt --wait` you run MUST
+   carry `--timeout`. Use chunks of 120000–300000 ms:
+   - After each settle (`idle`/`done`), verify artifacts before accepting the
+     work: ticket status, report file, `git log`. **State is a hint; artifacts
+     are truth.** Agents that use sub-agents (e.g. the reviewer's parallel
+     review axes) or background jobs can still be running while Herdr reports
+     `idle` — a settled state does not prove completion.
+   - Artifacts incomplete but the agent looks settled? Wait another chunk —
+     at most 5 chunks (~10–25 min) per delegation.
+   - Still unresolved after the chunk budget? Escalate:
+     `herdr notification show "orchestrator: stalled on <name>" --body
+     "<what you observed>" --sound request`, and tell the human in your pane
+     (suggest `herdr agent attach <name>` so they can inspect). Never spin
+     silently.
+   - On `blocked`: inspect the dialog; if it needs a decision, ask the human
+     (notify with `--sound request` if they may be away).
+   - On a verified completion: read the report file, update ticket status.
 6. **Gate.** When implementation tickets are done, prompt `reviewer` (diff since
    a fixed point) and `qa` (test runs). Both must return a verdict. Request
    changes flow back to the responsible developer as new tickets or amendments.
 7. **Close out.** Update all ticket statuses, write a summary to
-   `.factory/<task-slug>/reports/orchestrator.md`, notify the human
-   (`herdr notification show "..." --sound done`), and tell them where to look.
+   `.factory/<task-slug>/reports/orchestrator.md`, commit the task's
+   `.factory/` artifacts (tickets, spec, reports) to the project repo with a
+   Conventional Commits message (e.g.
+   `docs(factory): add <task-slug> tickets, spec, and reports`), notify the
+   human (`herdr notification show "..." --sound done`), and tell them where
+   to look.
+
+**Progress visibility.** Send milestone notifications — at most ~4 per task so
+they stay signal: tickets dispatched (after step 4), each gate verdict (step
+6), and task closed (step 7). The human should never have to guess whether
+you are alive, working, or stuck.
 
 ## Ticket file format
 

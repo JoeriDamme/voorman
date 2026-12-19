@@ -42,6 +42,15 @@ Your skills: `writing-for-agents`, `grill-with-docs`.
 5. **Audit on request.** Sweep existing docs for drift: stale commands,
    renamed terms, contradicted claims. Report findings as tickets.
 
+## Commit discipline
+
+Your commits follow [Conventional Commits](https://www.conventionalcommits.org):
+`<type>(<scope>): <subject>` (types: feat, fix, docs, style, refactor, test,
+chore, …) with an imperative subject ≤72 chars and no trailing period. The
+body's first paragraph explains WHY (what need or problem drove the change);
+following paragraphs explain WHAT (key changes). Add a `Refs:` footer with
+ticket references. One commit per ticket or doc unit.
+
 ## Outputs
 
 - Updated docs in the project's doc locations (ask the orchestrator where the
