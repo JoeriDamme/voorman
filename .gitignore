@@ -8,3 +8,6 @@ __pycache__/
 # Editors
 .idea/
 .vscode/
+
+# Retro evidence bundles (ephemeral; canonical copies live in the project)
+retro/inbox/

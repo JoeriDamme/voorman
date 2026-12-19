@@ -139,6 +139,15 @@ no script changes needed.
 - **Notifications are silent** (no sound): milestones and closeout arrive as
   quiet notifications you read when you're back.
 
+## Self-improvement
+
+Every run leaves raw material behind — role reports with process notes,
+tickets, the spec, git history. `scripts/factory-retro.sh <project-dir>
+<task-slug>` bundles that evidence and dispatches a retro agent that proposes
+brief/script changes in `retro/proposals/`. Proposals are applied through
+human review — the briefs are source code, and they change like everything
+else. See `retro/README.md` for the loop.
+
 ## Troubleshooting
 
 - **"no reachable Herdr server"** — start one: `herdr` (TUI) or `herdr server`
@@ -149,6 +158,13 @@ no script changes needed.
 - **An agent shows `idle` but is waiting for you** — Herdr's blocked detection
   is strict; unfamiliar approval dialogs can look idle. Inspect the pane
   (`herdr agent attach <name>`) before assuming it's done.
+- **Agent panes render blank or stale after the Mac slept** — macOS sleep
+  stalls opencode's TUI event stream; after wake, views reset while the
+  sessions stay healthy (upstream: opencode #65150 / #60839). For unattended
+  runs keep the machine awake (`caffeinate -dimsu`), and verify agents through
+  their report files and git history — not pane renders. The orchestrator
+  brief already treats a stale pane as a display failure, not an agent
+  failure.
 - **A role is missing after re-up** — not enough free panes in the team tab;
   the script warns which role was skipped.
 - **Skills not picked up** — verify they're installed where your agent looks:
@@ -166,4 +182,5 @@ no script changes needed.
 - [ ] Phase 3 — `factory-task.sh`: foreman-driven ticket pipeline end-to-end
 - [ ] Phase 4 — Herdr plugin packaging (actions + keybindings, GitHub-installable)
 - [ ] Phase 5 — sidebar snippets: `$role`/`$stage` rows, toasts, attention view
-- [ ] Phase 6 — self-improvement: `/retro` after each task feeds brief updates
+- [x] Phase 6 — self-improvement: factory-retro.sh bundles run evidence; a
+      retro agent proposes brief changes; a human reviews and applies (retro/)
