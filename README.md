@@ -1,0 +1,145 @@
+# herdr-software-factory
+
+Configure [Herdr](https://herdr.dev) as a **software factory**: a standing team
+of coding agents, each with a development-team role, provisioned from a single
+blueprint and coordinated by a foreman agent.
+
+```
+                        ┌──────────────────────────────┐
+   you ── task ───────► │  orchestrator (foreman agent) │  knows Herdr via the
+                        │  decompose → delegate →       │  official herdr skill
+                        │  wait → gate → report         │
+                        └──────┬───────────────────────┘
+        herdr agent prompt/wait│read/send-keys
+        ┌──────────┬───────────┼───────────┬─────────┬──────────┐
+   architect    dev-1       dev-2      reviewer     qa       docs
+```
+
+The foreman does not write code. It turns tasks into a ticket graph, delegates
+to specialists in sibling panes, gates their work (review + QA), and reports
+back. Engineering discipline comes from
+[Matt Pocock's skills](https://github.com/mattpocock/skills); Herdr control
+comes from [Herdr's agent skill](https://herdr.dev/tui/docs/agent-skill/).
+
+## How it maps to Herdr
+
+| Herdr concept | Factory use |
+| --- | --- |
+| Workspace | One per target project (`factory-up.sh <project-dir>`) |
+| Tab `team` | The team layout |
+| Panes | One per role, laid out in columns from `factory.toml` |
+| Agents | Named per role (`orchestrator`, `dev-1`, …) — addressable by name |
+| Sidebar tokens | `role` / `stage` reported via `pane report-metadata` |
+| Worktrees | Created by the foreman for parallel developers (phase 3+) |
+
+## Prerequisites
+
+- **Herdr** ≥ 0.9 with a running server (`herdr` in any terminal).
+- **jq**, **python3 ≥ 3.11** (for TOML parsing), **bash ≥ 3.2** (macOS system
+  bash works).
+- At least one supported coding agent CLI installed (default kind:
+  `opencode`; see `factory.toml` for all kinds Herdr supports).
+- Skills (see below).
+
+## Skill setup
+
+Two skill sources power the team. Install them once per target project (and
+once globally for the foreman's Herdr control):
+
+```bash
+# Matt Pocock's engineering skills (editable copy into the project):
+npx skills add mattpocock/skills
+
+# Herdr control skill for the foreman agent (global):
+npx skills add herdrdev/herdr --skill herdr -g
+```
+
+Role → skill mapping (declared per role in `factory.toml`):
+
+| Role | Skills |
+| --- | --- |
+| orchestrator | to-tickets, wayfinder, implement-spec, handoff, grilling |
+| architect | grill-with-docs, to-spec, codebase-design, domain-modeling, improve-codebase-architecture, prototype |
+| dev-1 / dev-2 | tdd, diagnosing-bugs, implement |
+| reviewer | code-review, pr |
+| qa | tdd, diagnosing-bugs, wizard |
+| docs | writing-for-agents, grill-with-docs |
+
+Role briefs tell agents to **read the SKILL.md and follow it themselves** —
+user-invoked slash commands are not required; the agent executes the process.
+
+## Quick start
+
+```bash
+# 1. Provision the factory in a project (fresh workspace = canonical layout):
+scripts/factory-up.sh ~/code/my-project
+
+# 2. Watch the team appear in the Herdr sidebar; focus the foreman:
+herdr agent attach orchestrator
+
+# 3. Give it work (phase 3 wires factory-task.sh for this):
+herdr agent prompt orchestrator "Add rate limiting to the API" --wait
+
+# 4. Check on the team:
+scripts/factory-status.sh
+
+# 5. Tear down when done (confirms first):
+scripts/factory-down.sh my-project
+```
+
+`factory-up.sh` is idempotent: re-running reuses live agents by name and
+places missing roles into free shell panes. For a pristine canonical layout,
+tear down and re-up.
+
+Options: `--dry-run` (print the plan, change nothing, works offline),
+`--no-briefs` (start agents without their first prompt), `--label L`
+(override workspace label).
+
+## Configuration: `factory.toml`
+
+- `[factory]` — name, `workspace_label` (`{project}` = target dir basename),
+  `tab_label`.
+- `[defaults] agent_kind` — default coding agent for all roles.
+- `[[roles]]` — `id` (Herdr agent name, `[a-z][a-z0-9_-]{0,31}`), `title`,
+  `brief` (markdown file sent as first prompt), optional `kind` override,
+  optional `args` passed to the agent executable, `skills` (documentation of
+  which Matt Pocock skills the role uses).
+- `[layout] columns` — column order left→right; the first role of the first
+  column gets the root pane; roles within a column stack downward. Optional
+  `column_ratios` sizes the right-splits.
+
+Role behavior lives in `roles/*.md` — edit briefs to change how a role works;
+no script changes needed.
+
+## Factory conventions
+
+- `.factory/<task-slug>/tickets/TICKET-<n>.md` — the task graph (status,
+  assigned, blocking edges). Local-file tracker; no external service needed.
+- `.factory/<task-slug>/reports/<role>.md` — per-work-unit reports; chat
+  replies carry one-line pointers to these files.
+- Parallel development happens in Git worktrees the foreman creates
+  (`herdr worktree create`), one per developer.
+
+## Troubleshooting
+
+- **"no reachable Herdr server"** — start one: `herdr` (TUI) or `herdr server`
+  (headless), then re-run.
+- **Agent start failed / `agent_not_ready`** — the pane's shell wasn't at its
+  prompt, or the agent CLI isn't on the server's PATH. Check `herdr agent
+  explain <pane>`.
+- **An agent shows `idle` but is waiting for you** — Herdr's blocked detection
+  is strict; unfamiliar approval dialogs can look idle. Inspect the pane
+  (`herdr agent attach <name>`) before assuming it's done.
+- **A role is missing after re-up** — not enough free panes in the team tab;
+  the script warns which role was skipped.
+- **Skills not picked up** — verify they're installed in the *target project*
+  (`.agents/skills/`, `.claude/skills/`, or the agent's global config), not in
+  this factory repo.
+
+## Roadmap
+
+- [x] Phase 0–2 — blueprint, role briefs, provisioning/teardown/status scripts
+- [ ] Phase 3 — `factory-task.sh`: foreman-driven ticket pipeline end-to-end
+- [ ] Phase 4 — Herdr plugin packaging (actions + keybindings, GitHub-installable)
+- [ ] Phase 5 — sidebar snippets: `$role`/`$stage` rows, toasts, attention view
+- [ ] Phase 6 — self-improvement: `/retro` after each task feeds brief updates

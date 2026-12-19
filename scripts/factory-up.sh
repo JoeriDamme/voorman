@@ -1,0 +1,291 @@
+#!/usr/bin/env bash
+#
+# factory-up.sh — provision the software factory team in Herdr.
+#
+# Creates (or reuses) a workspace for the target project, builds the team
+# layout from factory.toml, starts one named agent per role, reports role
+# metadata for the sidebar, and sends each new agent its role brief.
+#
+# Usage:
+#   factory-up.sh [project-dir] [options]
+#
+# Options:
+#   --dry-run     Print the resolved plan; change nothing (works offline).
+#   --no-briefs   Start agents without sending their role brief.
+#   --label L     Override the workspace label from factory.toml.
+#   -h, --help    Show this help.
+#
+# Idempotent: re-running reuses live agents by name and places any missing
+# roles into free shell panes of the team tab. For the canonical layout,
+# run against a fresh workspace (or close the old one with factory-down.sh).
+#
+# Compatible with bash 3.2 (macOS system bash).
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=lib/herdr.sh
+source "$ROOT/scripts/lib/herdr.sh"
+
+DRY_RUN=0
+SEND_BRIEFS=1
+LABEL_OVERRIDE=""
+PROJECT=""
+
+usage() { sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --dry-run)   DRY_RUN=1 ;;
+    --no-briefs) SEND_BRIEFS=0 ;;
+    --label)     LABEL_OVERRIDE="${2:?--label requires a value}"; shift ;;
+    -h|--help)   usage; exit 0 ;;
+    -*)          hr::die "unknown option: $1 (see --help)" ;;
+    *)           PROJECT="$1" ;;
+  esac
+  shift
+done
+
+PROJECT="${PROJECT:-$PWD}"
+[[ -d "$PROJECT" ]] || hr::die "not a directory: $PROJECT"
+
+hr::require jq python3
+[[ $DRY_RUN -eq 1 ]] || hr::require herdr
+
+# ---------------------------------------------------------------- config ----
+CONFIG_JSON="$(python3 "$ROOT/scripts/lib/factory-config.py" --project "$PROJECT")" \
+  || hr::die "factory.toml validation failed (see messages above)"
+
+FACTORY_NAME="$(jq -r '.factory.name' <<<"$CONFIG_JSON")"
+LABEL="$(jq -r '.factory.workspace_label' <<<"$CONFIG_JSON")"
+TAB_LABEL="$(jq -r '.factory.tab_label' <<<"$CONFIG_JSON")"
+[[ -n "$LABEL_OVERRIDE" ]] && LABEL="$LABEL_OVERRIDE"
+
+role_count="$(jq '.roles | length' <<<"$CONFIG_JSON")"
+column_count="$(jq '.layout.columns | length' <<<"$CONFIG_JSON")"
+
+hr::info "$FACTORY_NAME — project: $PROJECT"
+hr::info "workspace label: $LABEL | tab: $TAB_LABEL | roles: $role_count | columns: $column_count"
+
+# ------------------------------------------------------------- dry run -----
+if [[ $DRY_RUN -eq 1 ]]; then
+  hr::info ""
+  hr::info "Layout plan (root pane = first role of first column):"
+  for ((c = 0; c < column_count; c++)); do
+    col="$(jq -c ".layout.columns[$c]" <<<"$CONFIG_JSON")"
+    ratio="$(jq -r ".layout.column_ratios[$c] // empty" <<<"$CONFIG_JSON")"
+    hr::info "  column $c${ratio:+ (right-split ratio $ratio)}: $(jq -r 'join(" -> ")' <<<"$col")"
+  done
+  hr::info ""
+  hr::info "Roles:"
+  while read -r id kind stage brief; do
+    hr::info "  $id  kind=$kind  stage=$stage  brief=$brief"
+  done < <(jq -r '.roles[] | [.id, .kind, .stage, .brief] | @tsv' <<<"$CONFIG_JSON")
+  hr::info ""
+  hr::info "Dry run: nothing was created. Re-run without --dry-run to provision."
+  exit 0
+fi
+
+# ------------------------------------------------------------ preflight ----
+if ! hr::server_ready; then
+  hr::die "no reachable Herdr server. Start one first: run 'herdr' in any terminal
+(or 'herdr server' for a headless server), then re-run factory-up."
+fi
+
+# Skill checklist (non-blocking). The foreman needs the herdr skill; all roles
+# reference Matt Pocock skills that must be installed in the target project.
+hr::info ""
+hr::info "Skill checklist:"
+if herdr --skill >/dev/null 2>&1; then
+  hr::info "  [ok] herdr skill is bundled with the binary (herdr --skill)"
+else
+  hr::warn "could not read the bundled herdr skill (herdr --skill failed)"
+fi
+hr::info "  [ ] herdr skill installed for the foreman's agent:
+        npx skills add herdrdev/herdr --skill herdr -g"
+hr::info "  [ ] Matt Pocock skills installed in the target project (see README):
+        npx skills add mattpocock/skills"
+required_skills="$(jq -r '[.roles[].skills[]] | unique | join(", ")' <<<"$CONFIG_JSON")"
+hr::info "      skills referenced by the roster: $required_skills"
+
+# ------------------------------------------------------ roster (bash 3.2) --
+roster_ids=()
+while read -r id; do roster_ids+=("$id"); done < <(jq -r '.roles[].id' <<<"$CONFIG_JSON")
+
+roster_idx() { # $1 = role id -> prints roster index
+  local target="$1" i
+  for i in "${!roster_ids[@]}"; do
+    if [[ "${roster_ids[$i]}" == "$target" ]]; then printf '%s' "$i"; return 0; fi
+  done
+  return 1
+}
+
+# ------------------------------------------------------------- workspace ---
+workspace_id="$(hr::workspace_find "$LABEL")"
+new_workspace=0
+root_pane=""
+tab_id=""
+if [[ -n "$workspace_id" ]]; then
+  hr::info ""
+  hr::info "Reusing workspace '$LABEL' ($workspace_id)"
+  tab_id="$(herdr tab list --workspace "$workspace_id" \
+    | jq -r --arg label "$TAB_LABEL" \
+      '.result.tabs[] | select(.label == $label) | .tab_id' | head -n 1)"
+  if [[ -z "$tab_id" ]]; then
+    tab_id="$(herdr tab list --workspace "$workspace_id" \
+      | jq -r '.result.tabs[0].tab_id // empty')"
+  fi
+else
+  new_workspace=1
+  created="$(herdr workspace create --cwd "$PROJECT" --label "$LABEL" --no-focus)" \
+    || hr::die "workspace create failed:
+$created"
+  workspace_id="$(jq -r '.result.workspace.workspace_id' <<<"$created")"
+  tab_id="$(jq -r '.result.tab.tab_id' <<<"$created")"
+  root_pane="$(jq -r '.result.root_pane.pane_id' <<<"$created")"
+  herdr tab rename "$tab_id" "$TAB_LABEL" >/dev/null 2>&1 || true
+  hr::info "Created workspace '$LABEL' ($workspace_id), tab '$TAB_LABEL' ($tab_id), root pane $root_pane"
+fi
+
+# ------------------------------------------------------- pass 1: reuse -----
+role_pane=()
+role_live=()
+for ((i = 0; i < ${#roster_ids[@]}; i++)); do
+  role_pane[$i]=""
+  role_live[$i]=0
+  pane="$(hr::agent_pane "${roster_ids[$i]}")"
+  if [[ -n "$pane" ]]; then
+    role_pane[$i]="$pane"
+    role_live[$i]=1
+  fi
+done
+
+missing=()
+for ((i = 0; i < ${#roster_ids[@]}; i++)); do
+  [[ -z "${role_pane[$i]}" ]] && missing+=("${roster_ids[$i]}")
+done
+
+hr::info ""
+if [[ ${#missing[@]} -gt 0 ]]; then
+  hr::info "Missing agents: ${missing[*]}"
+else
+  hr::info "All roles already live — nothing to start."
+fi
+
+# ------------------------------------------------- pass 2: place & start ---
+if [[ $new_workspace -eq 1 ]]; then
+  # Canonical layout: columns split right from the root pane; roles within a
+  # column stack downward.
+  col_container=()
+  col_container[0]="$root_pane"
+  for ((c = 1; c < column_count; c++)); do
+    ratio="$(jq -r ".layout.column_ratios[$((c - 1))] // empty" <<<"$CONFIG_JSON")"
+    col_container[$c]="$(hr::pane_split "${col_container[$((c - 1))]}" right "$ratio")"
+  done
+  for ((c = 0; c < column_count; c++)); do
+    prev=""
+    row=0
+    while read -r rid; do
+      if [[ $row -eq 0 ]]; then
+        pane="${col_container[$c]}"
+      else
+        pane="$(hr::pane_split "$prev" down)"
+      fi
+      idx="$(roster_idx "$rid")"
+      role_pane[$idx]="$pane"
+      prev="$pane"
+      row=$((row + 1))
+    done < <(jq -r ".layout.columns[$c][]" <<<"$CONFIG_JSON")
+  done
+else
+  # Reused workspace: fill free shell panes of the team tab, in roster order.
+  free=()
+  while read -r p; do [[ -n "$p" ]] && free+=("$p"); done \
+    < <(hr::free_panes "$workspace_id" "$TAB_LABEL")
+  free_idx=0
+  if [[ ${#missing[@]} -gt 0 ]]; then
+    for rid in "${missing[@]}"; do
+      if [[ $free_idx -lt ${#free[@]} ]]; then
+        role_pane["$(roster_idx "$rid")"]="${free[$free_idx]}"
+        free_idx=$((free_idx + 1))
+      else
+        hr::warn "no free pane left for role '$rid' — skipped. Add panes manually
+(or run factory-down.sh and re-up for the canonical layout)."
+      fi
+    done
+  fi
+fi
+
+# Start, label, annotate, brief.
+brief_file="$(mktemp)"
+trap 'rm -f "$brief_file"' EXIT
+
+started=0
+reused=0
+skipped=0
+
+for ((i = 0; i < ${#roster_ids[@]}; i++)); do
+  id="${roster_ids[$i]}"
+  pane="${role_pane[$i]}"
+  [[ -n "$pane" ]] || { skipped=$((skipped + 1)); continue; }
+
+  kind="$(jq -r --arg id "$id" '.roles[] | select(.id == $id) | .kind' <<<"$CONFIG_JSON")"
+  brief="$(jq -r --arg id "$id" '.roles[] | select(.id == $id) | .brief' <<<"$CONFIG_JSON")"
+  title="$(jq -r --arg id "$id" '.roles[] | select(.id == $id) | .title' <<<"$CONFIG_JSON")"
+  stage="$(jq -r --arg id "$id" '.roles[] | select(.id == $id) | .stage' <<<"$CONFIG_JSON")"
+
+  hr::pane_rename "$pane" "$id"
+  hr::report_tokens "$pane" "$id" "$stage"
+
+  if [[ "${role_live[$i]}" == "1" ]]; then
+    reused=$((reused + 1))
+    hr::info "  $id: reused (pane $pane, status $(hr::agent_status "$id"))"
+    continue
+  fi
+
+  extra=()
+  while read -r a; do [[ -n "$a" ]] && extra+=("$a"); done \
+    < <(jq -r --arg id "$id" '.roles[] | select(.id == $id) | .args[]' <<<"$CONFIG_JSON")
+
+  ok=0
+  if [[ ${#extra[@]} -gt 0 ]]; then
+    hr::agent_start "$id" "$kind" "$pane" "${extra[@]}" && ok=1
+  else
+    hr::agent_start "$id" "$kind" "$pane" && ok=1
+  fi
+  if [[ $ok -ne 1 ]]; then
+    skipped=$((skipped + 1))
+    hr::warn "  $id: could not start in $pane — skipped"
+    continue
+  fi
+  started=$((started + 1))
+
+  if [[ $SEND_BRIEFS -eq 1 ]]; then
+    {
+      printf 'You are %s (%s) on the Herdr software factory team, working in %s.\n' \
+        "$id" "$title" "$PROJECT"
+      printf 'Adopt the following role brief. When you have read it, reply with a\n'
+      printf 'single line confirming you are ready.\n\n'
+      printf -- '--- BEGIN ROLE BRIEF ---\n'
+      cat "$brief"
+      printf -- '\n--- END ROLE BRIEF ---\n'
+    } > "$brief_file"
+    if hr::agent_prompt_file "$id" "$brief_file"; then
+      hr::info "  $id: started in $pane, brief sent"
+    fi
+  else
+    hr::info "  $id: started in $pane (brief skipped)"
+  fi
+done
+
+# ------------------------------------------------------------- summary -----
+hr::info ""
+hr::info "Factory up: $started started, $reused reused, $skipped skipped."
+hr::notify "Factory ready: $LABEL" "$started started, $reused reused" done
+
+hr::info ""
+hr::info "Next steps:"
+hr::info "  - Watch the team in the Herdr sidebar (workspace '$LABEL')."
+hr::info "  - Focus the foreman:  herdr agent attach orchestrator"
+hr::info "  - Give it work:       herdr agent prompt orchestrator \"<task>\" --wait"
+hr::info "  - Status overview:    scripts/factory-status.sh"

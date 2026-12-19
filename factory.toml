@@ -1,0 +1,112 @@
+# ============================================================================
+# herdr-software-factory blueprint
+#
+# Parsed and validated by scripts/lib/factory-config.py (needs python3 >= 3.11).
+# Edit roles, agent kinds, and the team layout here — the provisioning scripts
+# (scripts/factory-up.sh, factory-down.sh, factory-status.sh) read this file.
+# ============================================================================
+
+[factory]
+name = "herdr-software-factory"
+
+# Workspace label created by factory-up. `{project}` is replaced with the
+# basename of the target project directory passed to factory-up.
+workspace_label = "{project}"
+
+# Label of the tab that holds the team layout.
+tab_label = "team"
+
+[defaults]
+# Agent kind for roles without an explicit `kind`.
+# Supported kinds: pi, claude, codex, gemini, cursor, devin, agy, cline, omp,
+# mastracode, opencode, copilot, kimi, kiro, droid, amp, grok, hermes, kilo,
+# qodercli, qwen, letta, maki, muse
+agent_kind = "opencode"
+
+# ----------------------------------------------------------------------------
+# Layout
+#
+# Columns are split RIGHT from the root pane, in order. The first role of the
+# first column gets the workspace's root pane. Roles within a column stack
+# DOWNWARD, top to bottom.
+#
+#   column 0 (root)   column 1            column 2
+#   +--------------+  +--------------+    +--------------+
+#   | orchestrator |  | architect    |    | reviewer     |
+#   |              |  +--------------+    +--------------+
+#   |              |  | dev-1        |    | qa           |
+#   |              |  +--------------+    +--------------+
+#   |              |  | dev-2        |    | docs         |
+#   +--------------+  +--------------+    +--------------+
+#
+# Optional `column_ratios` (one entry per right-split, i.e. length <= columns-1)
+# controls how much space each new column gets. Leave it unset for equal splits;
+# you can always drag split borders in the Herdr UI afterwards.
+# ----------------------------------------------------------------------------
+[layout]
+columns = [
+  ["orchestrator"],
+  ["architect", "dev-1", "dev-2"],
+  ["reviewer", "qa", "docs"],
+]
+# column_ratios = [0.34, 0.33]
+
+# ----------------------------------------------------------------------------
+# Roles
+#
+# id    : agent name in Herdr (must match [a-z][a-z0-9_-]{0,31}, unique)
+# title : human-readable role title (used in the first prompt)
+# brief : markdown file with the role brief, sent as the agent's first prompt
+# kind  : optional per-role agent kind override (falls back to defaults)
+# args  : optional extra arguments passed to the agent executable
+# skills: Matt Pocock skills (github.com/mattpocock/skills) this role relies on
+# ----------------------------------------------------------------------------
+
+[[roles]]
+id = "orchestrator"
+title = "Foreman / Orchestrator"
+brief = "roles/orchestrator.md"
+stage = "control"
+skills = ["to-tickets", "wayfinder", "implement-spec", "handoff", "grilling"]
+
+[[roles]]
+id = "architect"
+title = "Architect"
+brief = "roles/architect.md"
+stage = "design"
+skills = ["grill-with-docs", "to-spec", "codebase-design", "domain-modeling", "improve-codebase-architecture", "prototype"]
+
+[[roles]]
+id = "dev-1"
+title = "Developer"
+brief = "roles/developer.md"
+stage = "build"
+skills = ["tdd", "diagnosing-bugs", "implement"]
+
+[[roles]]
+id = "dev-2"
+title = "Developer"
+brief = "roles/developer.md"
+stage = "build"
+skills = ["tdd", "diagnosing-bugs", "implement"]
+
+[[roles]]
+id = "reviewer"
+title = "Code Reviewer"
+brief = "roles/reviewer.md"
+stage = "review"
+skills = ["code-review", "pr"]
+
+[[roles]]
+id = "qa"
+title = "QA Engineer"
+brief = "roles/qa.md"
+stage = "verify"
+skills = ["tdd", "diagnosing-bugs", "wizard"]
+
+[[roles]]
+id = "docs"
+title = "Technical Writer"
+brief = "roles/docs.md"
+stage = "document"
+skills = ["writing-for-agents", "grill-with-docs"]
