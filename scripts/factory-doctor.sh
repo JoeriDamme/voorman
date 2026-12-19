@@ -80,7 +80,7 @@ done
 if [[ -z "$missing" ]]; then
   pass "skills in $skills_dir (to-tickets, code-review, tdd, herdr)"
 else
-  warn "skills" "missing:$missing — one-time global install: npx skills add mattpocock/skills -g && npx skills add herdrdev/herdr --skill herdr -g"
+  warn "skills" "missing:$missing — one command fixes it: factory-setup (plugin action voorman.team.factory-setup); manual: npx skills add mattpocock/skills -g && npx skills add herdrdev/herdr --skill herdr -g"
 fi
 
 # ---- blueprint parses (only meaningful with the parsers present) --------------

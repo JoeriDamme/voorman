@@ -17,9 +17,9 @@
 #   retro-slug optional task slug for the retro action (default: the
 #              newest directory under the project's .factory/)
 #
-# Actions: start, up, down, task, status, retro, doctor.
-#   factory-start chains doctor + up + task — the quick start in one
-#   command; the others are the individual steps.
+# Actions: start, up, down, task, status, retro, doctor, setup.
+#   factory-start chains doctor + setup + up + task — the quick start in
+#   one command; the others are the individual steps.
 # Output and exit codes go to the plugin log:
 #   herdr plugin log list --plugin voorman.team
 #
@@ -34,7 +34,7 @@ if [[ $# -gt 0 ]]; then
 else
   ACTION="${HERDR_PLUGIN_ACTION_ID#factory-}"
 fi
-[[ -n "$ACTION" ]] || { echo "usage: plugin-action.sh <start|up|down|task|status|retro|doctor>" >&2; exit 2; }
+[[ -n "$ACTION" ]] || { echo "usage: plugin-action.sh <start|up|down|task|status|retro|doctor|setup>" >&2; exit 2; }
 
 CONFIG_DIR="${HERDR_PLUGIN_CONFIG_DIR:-$ROOT/.plugin-config}"
 
@@ -107,15 +107,22 @@ fi
 case "$ACTION" in
   start)
     require_project
-    echo "== 1/3 setup check =="
+    echo "== 1/4 setup check =="
     if ! "$ROOT/scripts/factory-doctor.sh"; then
       echo "" >&2
       echo "Setup has problems — fix the FAIL lines above, then re-run factory-start." >&2
       exit 1
     fi
-    echo "== 2/3 provision =="
+    echo "== 2/4 fix what's missing =="
+    if ! "$ROOT/scripts/factory-setup.sh"; then
+      echo "" >&2
+      echo "Setup could not fix everything above — resolve the hints, then" >&2
+      echo "re-run factory-start." >&2
+      exit 1
+    fi
+    echo "== 3/4 provision =="
     "$ROOT/scripts/factory-up.sh" "$project"
-    echo "== 3/3 task =="
+    echo "== 4/4 task =="
     task_file="$(resolve_task_file)"
     if [[ -z "$task_file" ]]; then
       echo "Team is up, but there is no task to dispatch."
@@ -168,6 +175,9 @@ case "$ACTION" in
   doctor)
     exec "$ROOT/scripts/factory-doctor.sh"
     ;;
+  setup)
+    exec "$ROOT/scripts/factory-setup.sh"
+    ;;
   retro)
     require_project
     slug="$(read_config retro-slug)"
@@ -182,7 +192,7 @@ case "$ACTION" in
     exec "$ROOT/scripts/factory-retro.sh" "$project" "$slug"
     ;;
   *)
-    echo "error: unknown action '$ACTION' (expected start|up|down|task|status|retro|doctor)" >&2
+    echo "error: unknown action '$ACTION' (expected start|up|down|task|status|retro|doctor|setup)" >&2
     exit 2
     ;;
 esac
