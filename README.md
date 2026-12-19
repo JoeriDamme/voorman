@@ -77,16 +77,15 @@ user-invoked slash commands are not required; the agent executes the process.
 # 1. Provision the factory in a project (fresh workspace = canonical layout):
 scripts/factory-up.sh ~/code/my-project
 
-# 2. Watch the team appear in the Herdr sidebar; focus the foreman:
-herdr agent attach orchestrator
+# 2. Give it work — one command, no attach ritual:
+scripts/factory-task.sh ~/code/my-project "Add rate limiting to the API"
+#    Long/multiline tasks: --task-file task.md; follow along with --watch.
+#    (Manual alternative: herdr agent attach orchestrator, then paste.)
 
-# 3. Give it work (phase 3 wires factory-task.sh for this):
-herdr agent prompt orchestrator "Add rate limiting to the API" --wait
-
-# 4. Check on the team:
+# 3. Check on the team:
 scripts/factory-status.sh
 
-# 5. Tear down when done (confirms first):
+# 4. Tear down when done (confirms first):
 scripts/factory-down.sh my-project
 ```
 
@@ -179,7 +178,9 @@ else. See `retro/README.md` for the loop.
 - [x] Run feedback (conv-cli, 2026-12-19) — autonomous decisions with a
       documented override path, self-merge on green gates, silent
       notifications, pane-wedge handling
-- [ ] Phase 3 — `factory-task.sh`: foreman-driven ticket pipeline end-to-end
+- [x] Phase 3 — `factory-task.sh`: preflight, slug derivation, structured
+      dispatch to the foreman, optional bounded-chunk `--watch` (verified
+      end-to-end on a smoke run, 2026-12-19)
 - [ ] Phase 4 — Herdr plugin packaging (actions + keybindings, GitHub-installable)
 - [ ] Phase 5 — sidebar snippets: `$role`/`$stage` rows, toasts, attention view
 - [x] Phase 6 — self-improvement: factory-retro.sh bundles run evidence; a
