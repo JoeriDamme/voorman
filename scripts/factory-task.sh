@@ -5,7 +5,8 @@
 # Thin wrapper: preflights the team, derives (or takes) a task slug, builds a
 # structured dispatch prompt, and sends it to the orchestrator. The foreman
 # then runs its own loop (align, spec, tickets, dispatch, gate, close out) —
-# the script never drives the team itself.
+# the script never drives the team itself. Dispatch also reports the task
+# slug + intake phase as sidebar tokens.
 #
 # Usage:
 #   factory-task.sh <project-dir> [task text ...]
@@ -37,7 +38,7 @@ WATCH=0
 DRY_RUN=0
 task_words=()
 
-usage() { sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -156,6 +157,10 @@ fi
 if ! hr::agent_prompt_file orchestrator "$prompt_file"; then
   hr::die "failed to dispatch to orchestrator — inspect the pane: herdr agent attach orchestrator"
 fi
+# Sidebar visibility: task slug + intake phase (best-effort; factory-stage.sh
+# resolves the same label, so pass it through explicitly).
+"$ROOT/scripts/factory-stage.sh" "$PROJECT" intake --task "$SLUG" --label "$LABEL" \
+  >/dev/null 2>&1 || true
 hr::notify "task dispatched: $SLUG" "$PROJECT" none
 hr::info "Dispatched. Follow: herdr agent attach orchestrator"
 hr::info "Artifacts: $PROJECT/.factory/$SLUG/  |  closeout: .../reports/orchestrator.md"

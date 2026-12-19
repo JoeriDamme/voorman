@@ -132,6 +132,12 @@ they stay signal: tickets dispatched (after step 4), each gate verdict (step
 reads them when they return. The human should never have to guess whether you
 are alive, working, or stuck.
 
+At each milestone also move the team's sidebar phase — the dispatch script
+already reports the task slug and `intake` for you:
+`scripts/factory-stage.sh <project> <phase>` with `build` after tickets
+dispatch, `gate` when verification rounds start, and `closed` at closeout.
+Best-effort: a warning from it never stops your loop.
+
 ## Decision policy — decide, document, notify
 
 The factory runs unattended as often as attended (nights, weekends). Default:
