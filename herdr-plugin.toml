@@ -11,7 +11,8 @@
 #   2. the invoking pane's cwd (focused_pane_cwd in HERDR_PLUGIN_CONTEXT_JSON)
 #      — so "cd into the project, press the binding" works with no config
 # Other config files (all optional):
-#   task.md    task text for the task action
+#   task.md    task text for the task action — the project's own
+#              .factory/task.md works too and is preferred
 #   task-slug  slug override for the task action
 #   retro-slug task slug for the retro action (default: newest .factory/ dir)
 #
@@ -19,7 +20,7 @@
 
 id = "voorman.team"
 name = "Voorman"
-version = "0.2.0"
+version = "0.3.0"
 min_herdr_version = "0.7.0"
 description = "Provision and run a standing team of role-based coding agents (foreman + architect, developers, reviewer, QA, docs) for a project."
 platforms = ["linux", "macos"]
@@ -48,3 +49,8 @@ command = ["scripts/plugin-action.sh", "status"]
 id = "factory-retro"
 title = "Factory: run a retro"
 command = ["scripts/plugin-action.sh", "retro"]
+
+[[actions]]
+id = "factory-doctor"
+title = "Factory: check the setup"
+command = ["scripts/plugin-action.sh", "doctor"]

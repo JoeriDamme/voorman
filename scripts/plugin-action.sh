@@ -10,11 +10,14 @@
 #
 #   project    absolute path of the target project (required by up/down/
 #              task/retro; status works without it)
-#   task.md    task text dispatched by the task action
+#   task.md    task text dispatched by the task action. Optional when the
+#              project carries its own .factory/task.md (the preferred
+#              flow: drop the task into the repo, no config dir involved)
 #   task-slug  optional slug override for the task action
 #   retro-slug optional task slug for the retro action (default: the
 #              newest directory under the project's .factory/)
 #
+# Actions: up, down, task, status, retro, doctor.
 # Output and exit codes go to the plugin log:
 #   herdr plugin log list --plugin voorman.team
 #
@@ -29,7 +32,7 @@ if [[ $# -gt 0 ]]; then
 else
   ACTION="${HERDR_PLUGIN_ACTION_ID#factory-}"
 fi
-[[ -n "$ACTION" ]] || { echo "usage: plugin-action.sh <up|down|task|status|retro>" >&2; exit 2; }
+[[ -n "$ACTION" ]] || { echo "usage: plugin-action.sh <up|down|task|status|retro|doctor>" >&2; exit 2; }
 
 CONFIG_DIR="${HERDR_PLUGIN_CONFIG_DIR:-$ROOT/.plugin-config}"
 
@@ -82,13 +85,22 @@ case "$ACTION" in
     ;;
   task)
     require_project
-    task_file="$CONFIG_DIR/task.md"
+    # Preferred input is project-local (drop .factory/task.md into the
+    # repo — no config dir to discover); the plugin config dir keeps
+    # working as the alternative.
+    task_file="$project/.factory/task.md"
     if [[ ! -s "$task_file" ]]; then
-      echo "error: no task text configured." >&2
-      echo "Write the task (markdown or plain text) to: $task_file" >&2
+      task_file="$CONFIG_DIR/task.md"
+    fi
+    if [[ ! -s "$task_file" ]]; then
+      echo "error: no task text found." >&2
+      echo "Write the task (markdown or plain text) to one of:" >&2
+      echo "  $project/.factory/task.md   (project-local, preferred)" >&2
+      echo "  $CONFIG_DIR/task.md         (plugin config dir)" >&2
       echo "Optionally set a slug in: $CONFIG_DIR/task-slug" >&2
       exit 1
     fi
+    echo "task: $task_file"
     slug="$(read_config task-slug)"
     if [[ -n "$slug" ]]; then
       exec "$ROOT/scripts/factory-task.sh" "$project" --task-file "$task_file" --slug "$slug"
@@ -102,6 +114,9 @@ case "$ACTION" in
     else
       exec "$ROOT/scripts/factory-status.sh"
     fi
+    ;;
+  doctor)
+    exec "$ROOT/scripts/factory-doctor.sh"
     ;;
   retro)
     require_project
@@ -117,7 +132,7 @@ case "$ACTION" in
     exec "$ROOT/scripts/factory-retro.sh" "$project" "$slug"
     ;;
   *)
-    echo "error: unknown action '$ACTION' (expected up|down|task|status|retro)" >&2
+    echo "error: unknown action '$ACTION' (expected up|down|task|status|retro|doctor)" >&2
     exit 2
     ;;
 esac
