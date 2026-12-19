@@ -36,10 +36,11 @@ hr::server_ready() {
 }
 
 # Print workspace_id for the first workspace with the given label (empty if none).
+# Variable names avoid jq keywords ($label breaks jq <= 1.6 — see check.sh guard).
 hr::workspace_find() {
   herdr workspace list \
-    | jq -r --arg label "$1" \
-      '.result.workspaces[] | select(.label == $label) | .workspace_id' \
+    | jq -r --arg wlabel "$1" \
+      '.result.workspaces[] | select(.label == $wlabel) | .workspace_id' \
     | head -n 1
 }
 
@@ -130,8 +131,8 @@ hr::free_panes() {
   local tab_id
   if [[ -n "$tab_label" ]]; then
     tab_id=$(herdr tab list --workspace "$workspace" \
-      | jq -r --arg label "$tab_label" \
-        '.result.tabs[] | select(.label == $label) | .tab_id' \
+      | jq -r --arg tlabel "$tab_label" \
+        '.result.tabs[] | select(.label == $tlabel) | .tab_id' \
       | head -n 1)
   fi
   if [[ -z "$tab_id" ]]; then

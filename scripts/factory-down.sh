@@ -49,7 +49,7 @@ fi
 matches=()
 while read -r ws; do [[ -n "$ws" ]] && matches+=("$ws"); done \
   < <(herdr workspace list \
-    | jq -r --arg label "$LABEL" '.result.workspaces[] | select(.label == $label) | .workspace_id')
+    | jq -r --arg wlabel "$LABEL" '.result.workspaces[] | select(.label == $wlabel) | .workspace_id')
 
 if [[ ${#matches[@]} -eq 0 ]]; then
   hr::info "No workspace labelled '$LABEL' — nothing to do."

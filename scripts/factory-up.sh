@@ -148,8 +148,8 @@ if [[ -n "$workspace_id" ]]; then
   hr::info ""
   hr::info "Reusing workspace '$LABEL' ($workspace_id)"
   tab_id="$(herdr tab list --workspace "$workspace_id" \
-    | jq -r --arg label "$TAB_LABEL" \
-      '.result.tabs[] | select(.label == $label) | .tab_id' | head -n 1)"
+    | jq -r --arg tlabel "$TAB_LABEL" \
+      '.result.tabs[] | select(.label == $tlabel) | .tab_id' | head -n 1)"
   if [[ -z "$tab_id" ]]; then
     tab_id="$(herdr tab list --workspace "$workspace_id" \
       | jq -r '.result.tabs[0].tab_id // empty')"
