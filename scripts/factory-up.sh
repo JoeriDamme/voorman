@@ -124,8 +124,9 @@ required_skills="$(jq -r '[.roles[].skills[]] | unique | join(", ")' <<<"$CONFIG
 hr::info "      skills referenced by the roster: $required_skills"
 hr::info "  [ ] overnight/unattended runs: prevent macOS sleep (caffeinate -dimsu"
 hr::info "      in a terminal). Sleep blanks the agents' TUI views and Herdr's"
-hr::info "      state detection goes stale (known opencode issue #65150/#60839);"
-hr::info "      the team copes via artifact-first verification, but quiet is better."
+hr::info "      state detection goes stale (opencode: known issues #65150/#60839;"
+hr::info "      other harnesses may vary); the team copes via artifact-first"
+hr::info "      verification, but quiet is better."
 
 # ------------------------------------------------------ roster (bash 3.2) --
 roster_ids=()

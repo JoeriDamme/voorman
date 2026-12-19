@@ -101,8 +101,8 @@ sidebar for the phase and milestone toasts, or ask for the table:
 ## Prerequisites
 
 The harness layer is yours to install: **Herdr** (≥ 0.9, with a running
-server) and at least one coding agent CLI (default kind `opencode`; see
-`factory.toml` for the kinds Herdr supports) — each via its official docs
+server) and at least one coding agent CLI (default kind `opencode` — see
+[Harness support](#harness-support)) — each via its official docs
 ([herdr.dev](https://herdr.dev), [opencode.ai](https://opencode.ai)).
 Voorman adds a small layer on top:
 
@@ -117,6 +117,27 @@ Uncertain? `scripts/factory-doctor.sh` (or the `factory-doctor` plugin
 action) checks every prerequisite above and prints a fix hint per gap;
 `factory-setup` (or `scripts/factory-setup.sh`) installs what it can fix
 by itself.
+
+## Harness support
+
+`defaults.agent_kind` in `factory.toml` picks the harness for every role
+(Herdr supports 24: pi, claude, codex, gemini, cursor, devin, agy, cline,
+omp, mastracode, opencode, copilot, kimi, kiro, droid, amp, grok, hermes,
+kilo, qodercli, qwen, letta, maki, muse), with per-role `kind` overrides
+and `args` for executable-specific flags. The factory layer is
+harness-agnostic by design: briefs are plain markdown, the herdr skill
+ships with the Herdr binary, and verification is artifact-first — reports
+and git history are truth, pane renders are hints, which absorbs
+harness-specific state-detection quirks.
+
+**Verified end-to-end: opencode** — the reference harness (several full
+task runs plus a fresh-container validation, 2026-12-19). Other kinds are
+supported by design but not verified; harness-specific surprises are
+retro material. Skill discovery resolves per kind: most harnesses read
+the universal `~/.agents/skills/` directory, claude reads
+`~/.claude/skills/` and hermes `~/.hermes/skills/` — `factory-setup`
+installs into the right one for your configured kind (kinds unknown to
+the skills CLI fall back to the universal directory).
 
 ## Skill setup
 
@@ -328,9 +349,12 @@ else. See `retro/README.md` for the loop.
   failure.
 - **A role is missing after re-up** — not enough free panes in the team tab;
   the script warns which role was skipped.
-- **Skills not picked up** — verify they're installed where your agent looks:
-  globally (`~/.agents/skills/`) or in the *target project* (`.agents/skills/`,
-  `.claude/skills/`) — not in this factory repo.
+- **Skills not picked up** — verify they're installed where your agent
+  looks: the global directory for your blueprint's agent kind
+  (`factory-doctor` prints it — universal `~/.agents/skills/` for most
+  kinds, `~/.claude/skills/` for claude, `~/.hermes/skills/` for hermes)
+  or the *target project* (`.agents/skills/`, `.claude/skills/`) — not in
+  this factory repo. After changing `agent_kind`, re-run `factory-setup`.
 
 ## Roadmap
 
