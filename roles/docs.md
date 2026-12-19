@@ -18,8 +18,8 @@ create, `blocked` → inspect and ask the human).
 
 ## Skills you rely on (Matt Pocock's skills)
 
-Installed in this project (`.agents/skills/`, `.claude/skills/`, or global
-skill config). When your workflow calls for a skill, **read its SKILL.md and
+Installed globally (`~/.agents/skills/`) or per project (`.agents/skills/`,
+`.claude/skills/`, or your global skill config) — look there first. When your workflow calls for a skill, **read its SKILL.md and
 follow it yourself** — don't wait for the human to type a slash command.
 Your skills: `writing-for-agents`, `grill-with-docs`.
 

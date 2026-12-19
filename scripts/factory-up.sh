@@ -101,10 +101,10 @@ if herdr --skill >/dev/null 2>&1; then
 else
   hr::warn "could not read the bundled herdr skill (herdr --skill failed)"
 fi
-hr::info "  [ ] herdr skill installed for the foreman's agent:
-        npx skills add herdrdev/herdr --skill herdr -g"
-hr::info "  [ ] Matt Pocock skills installed in the target project (see README):
-        npx skills add mattpocock/skills"
+hr::info "  [ ] skills available to the agents — global (~/.agents/skills/, via"
+hr::info "      'npx skills add <repo> -g') or per project ('npx skills add <repo>'):"
+hr::info "        - mattpocock/skills  (engineering/productivity skills used by the roles)"
+hr::info "        - herdrdev/herdr --skill herdr  (Herdr control, required by the foreman)"
 required_skills="$(jq -r '[.roles[].skills[]] | unique | join(", ")' <<<"$CONFIG_JSON")"
 hr::info "      skills referenced by the roster: $required_skills"
 

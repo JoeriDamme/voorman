@@ -43,15 +43,18 @@ comes from [Herdr's agent skill](https://herdr.dev/tui/docs/agent-skill/).
 
 ## Skill setup
 
-Two skill sources power the team. Install them once per target project (and
-once globally for the foreman's Herdr control):
+Two skill sources power the team. Prefer a **global** install — the
+cross-agent `~/.agents/skills/` directory — so every agent kind sees them in
+every project; a per-project copy works too (editable, versioned with the
+project):
 
 ```bash
-# Matt Pocock's engineering skills (editable copy into the project):
-npx skills add mattpocock/skills
-
-# Herdr control skill for the foreman agent (global):
+# Global (recommended): one copy, visible to every agent in every project
+npx skills add mattpocock/skills -g
 npx skills add herdrdev/herdr --skill herdr -g
+
+# Or per project (run inside the target project):
+npx skills add mattpocock/skills
 ```
 
 Role → skill mapping (declared per role in `factory.toml`):
@@ -137,9 +140,9 @@ no script changes needed.
   (`herdr agent attach <name>`) before assuming it's done.
 - **A role is missing after re-up** — not enough free panes in the team tab;
   the script warns which role was skipped.
-- **Skills not picked up** — verify they're installed in the *target project*
-  (`.agents/skills/`, `.claude/skills/`, or the agent's global config), not in
-  this factory repo.
+- **Skills not picked up** — verify they're installed where your agent looks:
+  globally (`~/.agents/skills/`) or in the *target project* (`.agents/skills/`,
+  `.claude/skills/`) — not in this factory repo.
 
 ## Roadmap
 

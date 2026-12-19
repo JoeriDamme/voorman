@@ -42,8 +42,8 @@ Herdr control. Core rules, in priority order:
 
 ## Skills you rely on (Matt Pocock's skills)
 
-The project has Matt Pocock's skills installed (see `.agents/skills/`,
-`.claude/skills/`, or your global skill config). When your workflow calls for a
+Matt Pocock's skills are installed globally (`~/.agents/skills/`) or in this
+project (`.agents/skills/`, `.claude/skills/`, or your global skill config). When your workflow calls for a
 skill, **read its SKILL.md and follow it yourself** — do not wait for the human
 to type a slash command. Your skills: `to-tickets`, `wayfinder`,
 `implement-spec`, `handoff`, `grilling`.
