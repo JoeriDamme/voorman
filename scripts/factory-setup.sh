@@ -12,16 +12,18 @@
 #   herdr plugin action invoke voorman.team.factory-setup
 #
 # Dependency-free like factory-doctor (it must work while things are still
-# missing). Node is only required on the install path: a machine whose
-# skills are already present never needs node for Voorman. Exit 0 when the
-# factory's needs are met, 1 with concrete hints otherwise.
-# Compatible with bash 3.2 (macOS system bash).
+# missing): it sources only pure-bash data (scripts/lib/agent-kinds.sh),
+# never the herdr-dependent shared lib. Node is only required on the
+# install path: a machine whose skills are already present never needs
+# node for Voorman. Exit 0 when the factory's needs are met, 1 with
+# concrete hints otherwise. Compatible with bash 3.2 (macOS system bash).
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=lib/agent-kinds.sh
+source "$ROOT/scripts/lib/agent-kinds.sh"
 
-SKILLS_DIR="$HOME/.agents/skills"
 REQUIRED_SKILLS="to-tickets code-review tdd herdr"
 NODE_MIN="22.20"   # the skills CLI's floor (its README: Node.js >= 22.20)
 
@@ -40,18 +42,39 @@ else
   pm="generic"
 fi
 
+# The blueprint's agent kind decides where skills live and how they get
+# installed: most kinds read the universal directory (plain `-g`); claude
+# and hermes read their own (npx skills add -a <id>).
+kind="$(voorman_default_kind "$ROOT/factory.toml")"
+skills_dir="$(voorman_skills_dir "$kind")"
+skills_agent="$(voorman_skills_agent "$kind")"
+
+# Install both skill sources globally. $1 (optional): skills-CLI agent id
+# for kinds that do not read the universal directory.
+install_skills() {
+  local flag=""
+  [[ -n "${1:-}" ]] && flag="-a $1"
+  # $flag is a fixed, known token pair ("-a <id>") — word splitting is the
+  # point, and the ids contain no spaces or globs.
+  # shellcheck disable=SC2086
+  npx --yes skills add mattpocock/skills -g $flag -y &&
+  # shellcheck disable=SC2086
+  npx --yes skills add herdrdev/herdr --skill herdr -g $flag -y
+}
+
 echo "voorman setup"
 
 # ---- skills: the one gap setup fixes itself ---------------------------------
 missing=""
 for s in $REQUIRED_SKILLS; do
-  [[ -d "$SKILLS_DIR/$s" ]] || missing="$missing $s"
+  [[ -d "$skills_dir/$s" ]] || missing="$missing $s"
 done
 
 if [[ -z "$missing" ]]; then
-  ok "skills present in $SKILLS_DIR ($REQUIRED_SKILLS)"
+  ok "skills present in $skills_dir (kind: $kind)"
 else
-  printf '  skills missing:%s — installing (global, one-time)\n' "$missing"
+  printf '  skills missing:%s (kind: %s) — installing into %s\n' \
+    "$missing" "$kind" "$skills_dir"
   # The install path needs npx + node; nothing else in Voorman does.
   if ! command -v npx >/dev/null 2>&1; then
     bad "npx — not on PATH (it ships with Node.js)"
@@ -89,23 +112,24 @@ else
     else
       # -y: the skills CLI's own confirmations; --yes on npx: its
       # "Ok to proceed?" prompt. Both would hang a non-interactive run.
-      if npx --yes skills add mattpocock/skills -g -y \
-         && npx --yes skills add herdrdev/herdr --skill herdr -g -y; then
+      hint_cmd="npx skills add mattpocock/skills -g"
+      [[ -n "$skills_agent" ]] && hint_cmd="$hint_cmd -a $skills_agent"
+      if install_skills "$skills_agent"; then
         missing=""
         for s in $REQUIRED_SKILLS; do
-          [[ -d "$SKILLS_DIR/$s" ]] || missing="$missing $s"
+          [[ -d "$skills_dir/$s" ]] || missing="$missing $s"
         done
         if [[ -z "$missing" ]]; then
-          ok "skills installed and verified in $SKILLS_DIR"
+          ok "skills installed and verified in $skills_dir"
         else
           bad "skills still missing after install:$missing"
           hint "fix: run it manually and read the output:"
-          hint "     npx skills add mattpocock/skills -g -y"
+          hint "     $hint_cmd -y"
         fi
       else
         bad "skills install failed (npx skills add exited non-zero)"
         hint "fix: run it manually and read the output:"
-        hint "     npx skills add mattpocock/skills -g -y"
+        hint "     $hint_cmd -y"
       fi
     fi
   fi
@@ -143,12 +167,7 @@ else
   esac
 fi
 
-# Crude sed, deliberately: the TOML parser may be the thing that is missing.
-kind="opencode"
-if [[ -f "$ROOT/factory.toml" ]]; then
-  k="$(sed -n 's/^agent_kind *= *"\(.*\)"/\1/p' "$ROOT/factory.toml" | head -1)"
-  [[ -n "$k" ]] && kind="$k"
-fi
+# (kind was resolved with the skills, above — one resolver, one truth.)
 if command -v "$kind" >/dev/null 2>&1; then
   ok "agent CLI: $kind"
 else

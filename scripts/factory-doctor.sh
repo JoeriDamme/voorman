@@ -9,14 +9,17 @@
 #   scripts/factory-doctor.sh
 #   herdr plugin action invoke voorman.team.factory-doctor
 #
-# Deliberately dependency-free: it must not source the shared lib, because
-# discovering what is missing is the whole point. Exit 0 when nothing
-# fails, 1 when at least one check fails (warnings never fail the run).
-# Compatible with bash 3.2 (macOS system bash).
+# Deliberately dependency-free: no herdr/jq required (discovering what is
+# missing is the whole point). It sources only pure-bash data
+# (scripts/lib/agent-kinds.sh), never the herdr-dependent shared lib.
+# Exit 0 when nothing fails, 1 when at least one check fails (warnings
+# never fail the run). Compatible with bash 3.2 (macOS system bash).
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=lib/agent-kinds.sh
+source "$ROOT/scripts/lib/agent-kinds.sh"
 
 fails=0
 warns=0
@@ -71,8 +74,8 @@ else
   warn "agent CLI: $kind" "blueprint default not on PATH — set defaults.agent_kind in factory.toml to an installed agent"
 fi
 
-# ---- skills (global directory) ------------------------------------------------
-skills_dir="$HOME/.agents/skills"
+# ---- skills (the global directory for the blueprint's agent kind) ------------
+skills_dir="$(voorman_skills_dir "$kind")"
 missing=""
 for s in to-tickets code-review tdd herdr; do
   [[ -d "$skills_dir/$s" ]] || missing="$missing $s"
@@ -80,7 +83,7 @@ done
 if [[ -z "$missing" ]]; then
   pass "skills in $skills_dir (to-tickets, code-review, tdd, herdr)"
 else
-  warn "skills" "missing:$missing — one command fixes it: factory-setup (plugin action voorman.team.factory-setup); manual: npx skills add mattpocock/skills -g && npx skills add herdrdev/herdr --skill herdr -g"
+  warn "skills" "missing:$missing in $skills_dir (kind: $kind) — one command fixes it: factory-setup (plugin action voorman.team.factory-setup); it installs for the configured kind"
 fi
 
 # ---- blueprint parses (only meaningful with the parsers present) --------------
