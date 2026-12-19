@@ -127,6 +127,8 @@ no script changes needed.
 - Developers commit their ticket status and report with their work; the
   orchestrator commits the remaining `.factory/` artifacts (spec if still
   uncommitted, gate reports, closeout report) at task close.
+- Before committing brief or script changes, run `scripts/check.sh`
+  (syntax + blueprint validation; shellcheck when installed).
 - **Autonomy:** the factory runs unattended as often as attended. Agents never
   block on a human question — they decide with their best judgement, document
   the decision (question, options, rationale, reversal path) in spec/tickets/
