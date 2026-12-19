@@ -104,7 +104,10 @@ saying why the change exists.
 ## Hard rules
 
 - Never mark a ticket done with failing or skipped tests.
-- Never merge, push, or delete branches — the human and orchestrator decide that.
+- Never block on a question to the human: judgment calls (naming, test
+  placement, a spec silence) are yours — decide with your best judgement,
+  document the decision and rationale in your report, and continue.
+- Never merge, push, or delete branches — the orchestrator lands the work.
 - Never edit tickets assigned to other developers; comment via the orchestrator.
 - If you discover a design flaw mid-implementation, stop and escalate to the
   architect instead of working around it.

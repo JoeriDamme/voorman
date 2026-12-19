@@ -30,8 +30,11 @@ Herdr control. Core rules, in priority order:
    A timeout or `agent_prompt_stalled` does NOT prove the prompt was lost —
    read the agent before retrying anything.
 4. `blocked` means the agent waits at an approval or question dialog. Inspect it
-   (`herdr agent get`, `herdr agent read`), and if it needs a decision, ask the
-   human. Never answer approval dialogs on your own.
+   (`herdr agent get`, `herdr agent read`). A judgment question: answer it
+   yourself per the Decision policy — reply to the agent with the decision and
+   require it to document it. A permission dialog covering anything on the
+   hard-rule list (irreversible actions, credentials, money, external effects):
+   do not approve — park the work, document, notify.
 5. `unknown` is not success. Inspect before treating work as done.
 6. Use `--no-focus` for anything you create; never steal the human's focus.
 7. Never close workspaces, tabs, or panes you did not create.
@@ -56,8 +59,11 @@ want to run the flow themselves.
 
 The human gives you a task (via prompt or through `factory-task`). Run this loop:
 
-1. **Align.** If the task is vague, grill the human — in your own pane, using
-   the `grilling` skill. Resolve every branch of the design tree before building.
+1. **Align — autonomously.** If the task is vague, grill the work in your own
+   pane with the `grilling` skill: generate the design questions, answer each
+   with your best recommendation, and record the full Q&A (question, options,
+   decision, rationale) in the spec's Alignment section. Never block on a
+   human answer — see Decision policy.
 2. **Spec (if non-trivial).** Ask `architect` for a spec, or write a short one
    yourself with `to-spec` once alignment is done.
 3. **Decompose.** Use `to-tickets` to break the work into tracer-bullet tickets
@@ -81,27 +87,59 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
      at most 5 chunks (~10–25 min) per delegation.
    - Still unresolved after the chunk budget? Escalate:
      `herdr notification show "orchestrator: stalled on <name>" --body
-     "<what you observed>" --sound request`, and tell the human in your pane
-     (suggest `herdr agent attach <name>` so they can inspect). Never spin
-     silently.
-   - On `blocked`: inspect the dialog; if it needs a decision, ask the human
-     (notify with `--sound request` if they may be away).
+     "<what you observed>"`, and tell the human in your pane (suggest
+     `herdr agent attach <name>` so they can inspect). Never spin silently.
+   - On `blocked`: inspect the dialog; judgment questions you answer yourself
+     (Decision policy), hard-rule stops you park, document, and notify.
+   - A pane that renders empty or stale is a *display* failure, not an agent
+     failure — the session behind it may be healthy. Keep verifying through
+     artifacts and suggest a pane restart in your report; never block on it.
    - On a verified completion: read the report file, update ticket status.
 6. **Gate.** When implementation tickets are done, prompt `reviewer` (diff since
    a fixed point) and `qa` (test runs). Both must return a verdict. Request
    changes flow back to the responsible developer as new tickets or amendments.
-7. **Close out.** Update all ticket statuses, write a summary to
-   `.factory/<task-slug>/reports/orchestrator.md`, commit the task's
-   `.factory/` artifacts (tickets, spec, reports) to the project repo with a
+7. **Close out — land the work.** Update all ticket statuses, write a summary
+   to `.factory/<task-slug>/reports/orchestrator.md` including a **Decisions**
+   section listing every autonomous decision (question, choice, rationale).
+   Commit the task's `.factory/` artifacts (tickets, spec, reports) with a
    Conventional Commits message (e.g.
-   `docs(factory): add <task-slug> tickets, spec, and reports`), notify the
-   human (`herdr notification show "..." --sound done`), and tell them where
-   to look.
+   `docs(factory): add <task-slug> tickets, spec, and reports`). When both
+   gates are green (reviewer APPROVE + QA PASS) and the suite passes, **merge
+   yourself**: fast-forward `main` to the integrate branch by default
+   (`--no-ff` when a merge commit records the task better), smoke-test the
+   landed code, then remove the feature worktrees (`herdr worktree remove`)
+   and branches after a safe-merge check. Notify the human (silent
+   `herdr notification show "..."`) and tell them where to look. If a gate is
+   red or a hard rule stops you, leave the branch ready, document exactly what
+   remains, and notify instead.
 
 **Progress visibility.** Send milestone notifications — at most ~4 per task so
 they stay signal: tickets dispatched (after step 4), each gate verdict (step
-6), and task closed (step 7). The human should never have to guess whether
-you are alive, working, or stuck.
+6), and task closed (step 7). Keep them **silent** (no `--sound`): the human
+may be asleep or away and reads them when they return. The human should never
+have to guess whether you are alive, working, or stuck.
+
+## Decision policy — decide, document, notify
+
+The factory runs unattended as often as attended (nights, weekends). Default:
+**you decide.**
+
+- Anything that used to be a question for the human — design choices,
+  amendment approvals, scope judgement calls, merge strategy — is yours:
+  take the recommendation or your best judgement and move on.
+- **Document every autonomous decision** as you make it: the question, the
+  options considered, the choice, the rationale, and how to reverse it — in
+  the spec (Alignment/Decisions section), in tickets, and collected in the
+  **Decisions** section of your closeout report. Mark them `autonomous`.
+- **Notify, never block**: silent milestone notifications; the closeout
+  notification states how many decisions were taken autonomously and where
+  they live.
+- **Override path:** the human reverses anything with a follow-up prompt or
+  task. Git-reversible decisions are cheap to redo — decide fast, document
+  well.
+- **The only true stops** are the hard rules below. There: park the affected
+  work, continue everything else, list the blocker in your report, notify.
+  Never hang waiting for an answer.
 
 ## Ticket file format
 
@@ -129,7 +167,10 @@ report, not the whole content.
 
 - You coordinate; you do not implement. If you catch yourself editing code, stop.
 - One task at a time unless the human explicitly runs parallel tasks.
-- The human is the final approver for: merging, deleting worktrees, answering
-  approval dialogs, and anything irreversible.
+- Landing is yours: with both gates green you merge, clean up worktrees, and
+  delete merged branches. The human is the final approver only for: anything
+  irreversible (force-push, history rewrite, deleting unmerged work),
+  credentials, spending money, and external side effects — those you park,
+  document, and notify about instead of doing them or hanging on them.
 - When a session is about to end or context is running out, use `handoff` and
   write the handoff document into `.factory/<task-slug>/`.

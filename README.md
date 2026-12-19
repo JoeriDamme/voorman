@@ -127,6 +127,17 @@ no script changes needed.
   `Refs:` footer. The full rules live in the role briefs.
 - The orchestrator commits the task's `.factory/` artifacts (tickets, spec,
   reports) to the project repo at task close.
+- **Autonomy:** the factory runs unattended as often as attended. Agents never
+  block on a human question — they decide with their best judgement, document
+  the decision (question, options, rationale, reversal path) in spec/tickets/
+  reports marked `autonomous`, and continue. Only hard stops (irreversible
+  actions, credentials, money, external side effects) pause — and those are
+  parked and documented, never hung on.
+- **Landing:** with reviewer APPROVE + QA PASS + green suite, the orchestrator
+  merges to `main` itself (fast-forward by default), smoke-tests, and cleans up
+  worktrees/branches. You can override any decision with a follow-up task.
+- **Notifications are silent** (no sound): milestones and closeout arrive as
+  quiet notifications you read when you're back.
 
 ## Troubleshooting
 
@@ -149,6 +160,9 @@ no script changes needed.
 - [x] Phase 0–2 — blueprint, role briefs, provisioning/teardown/status scripts
 - [x] Run feedback (fib-cli, 2026-12-19) — commit discipline in briefs,
       chunked bounded waits + escalation for the orchestrator
+- [x] Run feedback (conv-cli, 2026-12-19) — autonomous decisions with a
+      documented override path, self-merge on green gates, silent
+      notifications, pane-wedge handling
 - [ ] Phase 3 — `factory-task.sh`: foreman-driven ticket pipeline end-to-end
 - [ ] Phase 4 — Herdr plugin packaging (actions + keybindings, GitHub-installable)
 - [ ] Phase 5 — sidebar snippets: `$role`/`$stage` rows, toasts, attention view

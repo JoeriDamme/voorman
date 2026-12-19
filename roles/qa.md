@@ -57,6 +57,9 @@ Your skills: `tdd`, `diagnosing-bugs`, `wizard`.
 
 - Never weaken a test to make it pass. Ever.
 - Never mark `fail` as `pass` because "it probably works elsewhere".
+- Never block on a question to the human: judgment calls (scope of a round,
+  whether an observation is a finding) are yours — decide, document the
+  rationale in your report, and continue.
 - Report what you observed, including runs that were green — evidence beats
    vibes in both directions.
 - Never merge, push, or delete branches.

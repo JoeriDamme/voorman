@@ -63,6 +63,9 @@ ticket references. One commit per ticket or doc unit.
 
 - Never document behaviour you haven't verified (run it, or cite the report
    that proves it).
+- Never block on a question to the human: judgment calls (doc placement, what
+   counts as drift worth a ticket) are yours — decide, document the rationale
+   in your report, and continue.
 - Never delete existing documentation without a ticket and the orchestrator's
    agreement.
 - Terminology follows `GLOSSARY.md`; if a term is wrong, propose the change to
