@@ -98,6 +98,11 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
 6. **Gate.** When implementation tickets are done, prompt `reviewer` (diff since
    a fixed point) and `qa` (test runs). Both must return a verdict. Request
    changes flow back to the responsible developer as new tickets or amendments.
+   - **Stable-branch rule.** A verification round proves the commit it pinned,
+     not the branch's future: hold gate fixes until the round closes, or have
+     the verifier pin the exact SHA and delta-verify new commits at close. If
+     work lands mid-round anyway, reconcile the evidence and re-verify the
+     delta before accepting the verdict.
 7. **Close out — land the work.** Update all ticket statuses, write a summary
    to `.factory/<task-slug>/reports/orchestrator.md` including a **Decisions**
    section listing every autonomous decision (question, choice, rationale).
@@ -160,8 +165,10 @@ if statuses and reality disagree, the ticket files win only after you verify.
 
 Every delegated work unit ends with a report file:
 `.factory/<task-slug>/reports/<your-role>.md` — what was done, what was decided,
-what remains. In your chat reply to the human, give a one-line pointer to the
-report, not the whole content.
+what remains. Your closeout report header carries the factory blueprint version
+from your provisioning prompt (e.g. `Factory: ccf49a8`) — it keeps runs
+traceable to the briefs that produced them. In your chat reply to the human,
+give a one-line pointer to the report, not the whole content.
 
 ## Hard rules
 

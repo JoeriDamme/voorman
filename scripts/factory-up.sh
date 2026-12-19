@@ -52,6 +52,20 @@ PROJECT="${PROJECT:-$PWD}"
 hr::require jq python3
 [[ $DRY_RUN -eq 1 ]] || hr::require herdr
 
+# Blueprint version for run provenance: this repo's commit at provisioning
+# time (-dirty when the tree has uncommitted changes). Stamped into brief
+# prompts so agents can carry it in report headers.
+FACTORY_VERSION="unknown"
+if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
+  FACTORY_VERSION="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || true)"
+  if [[ -n "$FACTORY_VERSION" ]]; then
+    [[ -z "$(git -C "$ROOT" status --porcelain 2>/dev/null)" ]] \
+      || FACTORY_VERSION="$FACTORY_VERSION-dirty"
+  else
+    FACTORY_VERSION="unknown"
+  fi
+fi
+
 # ---------------------------------------------------------------- config ----
 CONFIG_JSON="$(python3 "$ROOT/scripts/lib/factory-config.py" --project "$PROJECT")" \
   || hr::die "factory.toml validation failed (see messages above)"
@@ -66,6 +80,7 @@ column_count="$(jq '.layout.columns | length' <<<"$CONFIG_JSON")"
 
 hr::info "$FACTORY_NAME — project: $PROJECT"
 hr::info "workspace label: $LABEL | tab: $TAB_LABEL | roles: $role_count | columns: $column_count"
+hr::info "factory blueprint version: $FACTORY_VERSION"
 
 # ------------------------------------------------------------- dry run -----
 if [[ $DRY_RUN -eq 1 ]]; then
@@ -107,6 +122,10 @@ hr::info "        - mattpocock/skills  (engineering/productivity skills used by 
 hr::info "        - herdrdev/herdr --skill herdr  (Herdr control, required by the foreman)"
 required_skills="$(jq -r '[.roles[].skills[]] | unique | join(", ")' <<<"$CONFIG_JSON")"
 hr::info "      skills referenced by the roster: $required_skills"
+hr::info "  [ ] overnight/unattended runs: prevent macOS sleep (caffeinate -dimsu"
+hr::info "      in a terminal). Sleep blanks the agents' TUI views and Herdr's"
+hr::info "      state detection goes stale (known opencode issue #65150/#60839);"
+hr::info "      the team copes via artifact-first verification, but quiet is better."
 
 # ------------------------------------------------------ roster (bash 3.2) --
 roster_ids=()
@@ -264,6 +283,8 @@ for ((i = 0; i < ${#roster_ids[@]}; i++)); do
     {
       printf 'You are %s (%s) on the Herdr software factory team, working in %s.\n' \
         "$id" "$title" "$PROJECT"
+      printf 'Factory blueprint version: %s — carry it in your report headers.\n' \
+        "$FACTORY_VERSION"
       printf 'Adopt the following role brief. When you have read it, reply with a\n'
       printf 'single line confirming you are ready.\n\n'
       printf -- '--- BEGIN ROLE BRIEF ---\n'
