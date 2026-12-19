@@ -12,7 +12,8 @@
 #   factory-retro.sh <project-dir> <task-slug> [options]
 #
 # Options:
-#   --kind K       Agent kind for the retro agent (default: opencode).
+#   --kind K       Agent kind for the retro agent (default: the
+#                  blueprint's defaults.agent_kind).
 #   --no-agent     Build the evidence bundle only; print the retro prompt.
 #   -h, --help     Show this help.
 #
@@ -26,13 +27,17 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=lib/herdr.sh
 source "$ROOT/scripts/lib/herdr.sh"
+# shellcheck source=lib/agent-kinds.sh
+source "$ROOT/scripts/lib/agent-kinds.sh"
 
-KIND="opencode"
+# Default to the blueprint's agent kind — a claude shop's retro agent
+# should not come up as opencode. --kind overrides.
+KIND="$(voorman_default_kind "$ROOT/factory.toml")"
 NO_AGENT=0
 PROJECT=""
 SLUG=""
 
-usage() { sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
