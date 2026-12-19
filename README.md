@@ -47,6 +47,10 @@ Four facts cover the rest:
   sidebar — the team's progress is visible at a glance (see
   [Sidebar and toasts](#sidebar-and-toasts)).
 
+The integrations Herdr's onboarding offers along the way are optional —
+opencode's, for instance, wants the agent to have run once first. The
+factory works on screen detection alone.
+
 Herdr running? Continue below — the
 [docs](https://herdr.dev/tui/docs/) go deeper on everything above.
 
@@ -67,18 +71,18 @@ echo "Add rate limiting to the API" > .factory/task.md
 herdr plugin action invoke voorman.team.factory-start
 ```
 
-`factory-start` checks the setup, provisions the team, and dispatches the
-task. No task yet? Run `factory-start` anyway — the team comes up, and
-`factory-task` dispatches whenever you're ready.
+`factory-start` checks the setup, installs missing skills, provisions the
+team, and dispatches the task. No task yet? Run `factory-start` anyway —
+the team comes up, and `factory-task` dispatches whenever you're ready.
 
 The foreman takes it from there: decompose, delegate, gate, report. Watch the
 sidebar for the phase and milestone toasts, or ask for the table:
 `herdr plugin action invoke voorman.team.factory-status`.
 
-- **First time on this machine?** Read [Prerequisites](#prerequisites) and
-  [Skill setup](#skill-setup) below — or just run
-  `herdr plugin action invoke voorman.team.factory-doctor`, which checks
-  all of it and prints a fix hint per gap.
+- **First time on this machine?** `factory-start` already fixes what it
+  can (skills); [Prerequisites](#prerequisites) lists the rest. Inspect
+  first with `herdr plugin action invoke voorman.team.factory-doctor`
+  (check, with fix hints per gap) or `…voorman.team.factory-setup` (fix).
 - **Prefer keystrokes?** Merge `config/keys-snippet.toml` into your Herdr
   config once (see [Herdr plugin](#herdr-plugin)): `prefix+u` provisions,
   `prefix+t` dispatches, `prefix+i` reports status.
@@ -96,25 +100,42 @@ sidebar for the phase and milestone toasts, or ask for the table:
 
 ## Prerequisites
 
-- **Herdr** ≥ 0.9 with a running server (`herdr` in any terminal).
-- **jq**, **python3 ≥ 3.11** (for TOML parsing), **bash ≥ 3.2** (macOS system
+The harness layer is yours to install: **Herdr** (≥ 0.9, with a running
+server) and at least one coding agent CLI (default kind `opencode`; see
+`factory.toml` for the kinds Herdr supports) — each via its official docs
+([herdr.dev](https://herdr.dev), [opencode.ai](https://opencode.ai)).
+Voorman adds a small layer on top:
+
+- **jq**, **python3 ≥ 3.11** (TOML parsing), **bash ≥ 3.2** (macOS system
   bash works).
-- At least one supported coding agent CLI installed (default kind:
-  `opencode`; see `factory.toml` for all kinds Herdr supports).
+- **Node.js ≥ 22.20** — only to *install* the skills below (the skills
+  CLI requires it; distro defaults like Debian bookworm's Node 18 are
+  too old). Already-installed skills never need Node.
 - Skills (see below).
 
 Uncertain? `scripts/factory-doctor.sh` (or the `factory-doctor` plugin
-action) checks every prerequisite above and prints a fix hint per gap.
+action) checks every prerequisite above and prints a fix hint per gap;
+`factory-setup` (or `scripts/factory-setup.sh`) installs what it can fix
+by itself.
 
 ## Skill setup
 
-Two skill sources power the team. Prefer a **global** install — the
-cross-agent `~/.agents/skills/` directory — so every agent kind sees them in
-every project; a per-project copy works too (editable, versioned with the
-project):
+Two skill sources power the team. The one-time global install is a single
+command — `factory-setup` installs exactly what is missing (it needs
+Node.js ≥ 22.20 on the install path, and prints fix hints for anything it
+cannot do itself):
 
 ```bash
-# Global (recommended): one copy, visible to every agent in every project
+herdr plugin action invoke voorman.team.factory-setup   # or: scripts/factory-setup.sh
+```
+
+Prefer the manual route? A **global** install (the cross-agent
+`~/.agents/skills/` directory) is recommended, so every agent kind sees
+the skills in every project; a per-project copy works too (editable,
+versioned with the project):
+
+```bash
+# Global: one copy, visible to every agent in every project
 npx skills add mattpocock/skills -g
 npx skills add herdrdev/herdr --skill herdr -g
 
@@ -167,7 +188,7 @@ Options: `--dry-run` (print the plan, change nothing, works offline),
 
 ## Herdr plugin
 
-This repo doubles as a Herdr plugin (`herdr-plugin.toml`): the same five
+This repo doubles as a Herdr plugin (`herdr-plugin.toml`): the factory
 scripts exposed as plugin actions — installable, keybindable, and
 runnable without cloning or remembering script paths.
 
@@ -191,13 +212,14 @@ herdr plugin install JoeriDamme/voorman
 
 | Action | Wraps | Extra input (config dir) |
 |---|---|---|
-| `factory-start` | doctor + `factory-up.sh` + `factory-task.sh` | task text: `.factory/task.md` in the project (preferred) or `task.md` in the config dir |
+| `factory-start` | doctor + `factory-setup.sh` + `factory-up.sh` + `factory-task.sh` | task text: `.factory/task.md` in the project (preferred) or `task.md` in the config dir |
 | `factory-up` | `factory-up.sh <project>` | — |
 | `factory-down` | `factory-down.sh <label> --group --yes` | — |
 | `factory-task` | `factory-task.sh <project> --task-file …` | task text: `.factory/task.md` in the project (preferred) or `task.md` in the config dir; optional `task-slug` |
 | `factory-status` | `factory-status.sh [label]` | — (works without a project) |
 | `factory-retro` | `factory-retro.sh <project> <slug>` | optional `retro-slug` (default: newest `.factory/` dir) |
 | `factory-doctor` | `factory-doctor.sh` | — (checks deps, server, skills, blueprint) |
+| `factory-setup` | `factory-setup.sh` | — (installs missing skills; hints for the rest) |
 
 **Project resolution.** Actions take no CLI arguments. The target project
 comes from, in order: (1) the `project` file in the plugin config dir
@@ -205,6 +227,12 @@ comes from, in order: (1) the `project` file in the plugin config dir
 pane's cwd (`focused_pane_cwd`) — so *cd into the project, press the
 binding* works with zero configuration. The config file wins when both
 exist; which source was used is echoed into the log.
+
+One caveat on (2): a pane's cwd is only as fresh as its shell
+integration — a bare shell that never reports `cd` keeps announcing its
+startup directory. When that resolves to your home directory, actions
+refuse it with a warning instead of provisioning `$HOME`; pin the project
+with (1) in that case.
 
 **Keybindings.** Plugins can't force bindings: merge
 `config/keys-snippet.toml` into your Herdr config
@@ -324,3 +352,7 @@ else. See `retro/README.md` for the loop.
       (`config/sidebar-snippet.toml`, `factory-attention.sh`)
 - [x] Phase 6 — self-improvement: factory-retro.sh bundles run evidence; a
       retro agent proposes brief changes; a human reviews and applies (retro/)
+- [x] Fresh-container verification (2026-12-19): the README path walked
+      end-to-end on stock Debian — fixed the plugin-context shape bug, the
+      jq ≤ 1.6 keyword trap, and the stale-pane-cwd $HOME hazard; added
+      factory-setup and the Node ≥ 22.20 prerequisite
