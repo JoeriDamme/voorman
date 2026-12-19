@@ -29,7 +29,7 @@ comes from [Herdr's agent skill](https://herdr.dev/tui/docs/agent-skill/).
 | Tab `team` | The team layout |
 | Panes | One per role, laid out in columns from `factory.toml` |
 | Agents | Named per role (`orchestrator`, `dev-1`, …) — addressable by name |
-| Sidebar tokens | `role` / `stage` reported via `pane report-metadata` |
+| Sidebar tokens | `$role`/`$stage` per pane, `$task`/`$phase` per workspace — layout in `config/sidebar-snippet.toml` |
 | Worktrees | Created by the foreman for parallel developers (phase 3+) |
 
 ## Prerequisites
@@ -140,6 +140,24 @@ exist; which source was used is echoed into the log.
 `config/keys-snippet.toml` into your Herdr config
 (`~/.config/herdr/config.toml`) and adjust the chords if they collide.
 
+## Sidebar and toasts
+
+The factory reports live state as Herdr metadata tokens, so the sidebar can
+show the team without asking: `$role`/`$stage` per pane (reported at
+provisioning), `$task`/`$phase` per workspace (`factory-task.sh` reports the
+slug + `intake` at dispatch; the foreman moves the phase at each milestone
+via `scripts/factory-stage.sh <project> <phase>` — `build`, `gate`, `closed`).
+
+To render them, merge `config/sidebar-snippet.toml` into your Herdr config
+and run `herdr server reload-config` — sidebar layouts are client-local
+config. Unreported tokens disappear from their rows, so the layouts stay
+clean outside factory work. The snippet also enables in-app toasts for the
+foreman's milestone notifications (Herdr default: off) and carries an
+optional `tab_bar_right` attention indicator:
+`scripts/factory-attention.sh` prints `factory: N blocked` only while a
+roster agent waits for input, and nothing otherwise (empty output hides the
+entry).
+
 ## Configuration: `factory.toml`
 
 - `[factory]` — name, `workspace_label` (`{project}` = target dir basename),
@@ -230,6 +248,9 @@ else. See `retro/README.md` for the loop.
 - [x] Phase 4 — Herdr plugin packaging: `herdr-plugin.toml` with five
       actions, config-or-pane-cwd project resolution, keybinding snippet
       (`config/`); verified end-to-end via `plugin link` + invoke
-- [ ] Phase 5 — sidebar snippets: `$role`/`$stage` rows, toasts, attention view
+- [x] Phase 5 — sidebar visibility: `$role`/`$stage` + `$task`/`$phase`
+      tokens, milestone phase hook (`factory-stage.sh`, dispatch +
+      orchestrator brief), toast + attention snippet
+      (`config/sidebar-snippet.toml`, `factory-attention.sh`)
 - [x] Phase 6 — self-improvement: factory-retro.sh bundles run evidence; a
       retro agent proposes brief changes; a human reviews and applies (retro/)

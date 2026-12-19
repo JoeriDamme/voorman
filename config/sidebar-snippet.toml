@@ -1,0 +1,49 @@
+# Sidebar rows, toasts, and the attention indicator for the software factory.
+#
+# Merge into your Herdr config (~/.config/herdr/config.toml), then run
+# `herdr server reload-config`. Sidebar layouts are client-local config.
+#
+# If your config already defines [ui.sidebar.agents], [ui.sidebar.spaces],
+# [ui.toast], or ui.tab_bar_right, merge the entries by hand — duplicate
+# tables and keys are invalid TOML; `herdr config check` will tell you.
+#
+# How the factory tokens work:
+#   $role / $stage  — per pane, reported by factory-up.sh at provisioning
+#                     (scripts/lib/herdr.sh, hr::report_tokens)
+#   $task / $phase  — per workspace: factory-task.sh sets task + intake at
+#                     dispatch; the foreman moves the phase at milestones
+#                     (scripts/factory-stage.sh)
+# Unreported tokens disappear from their rows, so these layouts stay clean
+# for non-factory panes and workspaces.
+
+[ui.sidebar.agents]
+row_gap = 0
+rows = [
+  ["state_icon", "agent", "$role"],
+  [{ token = "$stage" }],
+]
+
+[ui.sidebar.spaces]
+row_gap = 0
+rows = [
+  ["state_icon", "workspace", "$task"],
+  [{ token = "$phase", rules = [{ equals = "closed", fg = "#a6e3a1", dim = true }] }, "branch", "git_status"],
+]
+
+# Milestone notifications pop as in-app toasts (Herdr default: off).
+# delivery = "terminal" also works over SSH; "system" uses OS notifications.
+[ui.toast]
+delivery = "herdr"
+delay_seconds = 1
+
+[ui.toast.herdr]
+position = "bottom-right"
+
+# Attention indicator: a "factory: N blocked" pill in the tab bar's status
+# area, shown only while a roster agent waits for input (empty output hides
+# it). Replace <factory-repo> with the absolute path to this repo, then
+# uncomment.
+# [ui]
+# tab_bar_right = [
+#   { type = "command", command = "<factory-repo>/scripts/factory-attention.sh", interval_seconds = 10, timeout_seconds = 2 },
+# ]
