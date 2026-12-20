@@ -38,6 +38,12 @@ command = "voorman.team.factory-task"
 description = "factory: dispatch task.md to the foreman"
 
 [[keys.command]]
+key = "prefix+g"
+type = "plugin_action"
+command = "voorman.team.factory-kickoff"
+description = "factory: kickoff session — grill a task with the foreman"
+
+[[keys.command]]
 key = "prefix+i"
 type = "plugin_action"
 command = "voorman.team.factory-status"

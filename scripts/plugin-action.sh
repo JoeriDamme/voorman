@@ -16,10 +16,16 @@
 #   task-slug  optional slug override for the task action
 #   retro-slug optional task slug for the retro action (default: the
 #              newest directory under the project's .factory/)
+#   kickoff    set to "off" to disable the auto kickoff session when
+#              factory-start finds no task (default: on — a taskless start
+#              opens a kickoff session; the explicit kickoff action ignores
+#              this switch)
 #
-# Actions: start, up, down, task, status, retro, doctor, setup.
-#   factory-start chains doctor + setup + up + task — the quick start in
-#   one command; the others are the individual steps.
+# Actions: start, up, down, task, kickoff, status, retro, doctor, setup.
+#   factory-start chains doctor + setup + up + task (or kickoff when no task
+#   is found) — the quick start in one command; the others are the individual
+#   steps. factory-kickoff chains doctor + setup + up + kickoff — "I want to
+#   think now", team up or not.
 # Output and exit codes go to the plugin log:
 #   herdr plugin log list --plugin voorman.team
 #
@@ -34,7 +40,7 @@ if [[ $# -gt 0 ]]; then
 else
   ACTION="${HERDR_PLUGIN_ACTION_ID#factory-}"
 fi
-[[ -n "$ACTION" ]] || { echo "usage: plugin-action.sh <start|up|down|task|status|retro|doctor|setup>" >&2; exit 2; }
+[[ -n "$ACTION" ]] || { echo "usage: plugin-action.sh <start|up|down|task|kickoff|status|retro|doctor|setup>" >&2; exit 2; }
 
 CONFIG_DIR="${HERDR_PLUGIN_CONFIG_DIR:-$ROOT/.plugin-config}"
 
@@ -122,13 +128,21 @@ case "$ACTION" in
     fi
     echo "== 3/4 provision =="
     "$ROOT/scripts/factory-up.sh" "$project"
-    echo "== 4/4 task =="
+    echo "== 4/4 dispatch =="
     task_file="$(resolve_task_file)"
     if [[ -z "$task_file" ]]; then
-      echo "Team is up, but there is no task to dispatch."
-      echo "Write the task to: $project/.factory/task.md"
-      echo "Then dispatch:    herdr plugin action invoke voorman.team.factory-task"
-      exit 0
+      # No task: open a kickoff session by default — the foreman grills the
+      # human into a concrete first task. "off" in the config dir restores the
+      # old dead-end message for people who just want the team standing.
+      if [[ "$(read_config kickoff)" == "off" ]]; then
+        echo "The team is up, but there is no task to dispatch (auto-kickoff is off)."
+        echo "Write the task to: $project/.factory/task.md"
+        echo "Then dispatch:    herdr plugin action invoke voorman.team.factory-task"
+        exit 0
+      fi
+      echo "No task found — opening a kickoff session: the foreman will grill you"
+      echo "into a concrete first task. Join it in the orchestrator pane."
+      exec "$ROOT/scripts/factory-kickoff.sh" "$project"
     fi
     echo "task: $task_file"
     slug="$(read_config task-slug)"
@@ -165,6 +179,25 @@ case "$ACTION" in
       exec "$ROOT/scripts/factory-task.sh" "$project" --task-file "$task_file"
     fi
     ;;
+  kickoff)
+    require_project
+    echo "== 1/3 setup check =="
+    if ! "$ROOT/scripts/factory-doctor.sh"; then
+      echo "" >&2
+      echo "Setup has problems — fix the FAIL lines above, then re-run factory-kickoff." >&2
+      exit 1
+    fi
+    echo "== 2/3 fix what's missing =="
+    if ! "$ROOT/scripts/factory-setup.sh"; then
+      echo "" >&2
+      echo "Setup could not fix everything above — resolve the hints, then" >&2
+      echo "re-run factory-kickoff." >&2
+      exit 1
+    fi
+    echo "== 3/3 provision + open the session =="
+    "$ROOT/scripts/factory-up.sh" "$project"
+    exec "$ROOT/scripts/factory-kickoff.sh" "$project"
+    ;;
   status)
     if [[ -n "$project" && -d "$project" ]]; then
       exec "$ROOT/scripts/factory-status.sh" "$(resolve_label)"
@@ -192,7 +225,7 @@ case "$ACTION" in
     exec "$ROOT/scripts/factory-retro.sh" "$project" "$slug"
     ;;
   *)
-    echo "error: unknown action '$ACTION' (expected start|up|down|task|status|retro|doctor|setup)" >&2
+    echo "error: unknown action '$ACTION' (expected start|up|down|task|kickoff|status|retro|doctor|setup)" >&2
     exit 2
     ;;
 esac

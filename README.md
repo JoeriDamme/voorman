@@ -73,7 +73,10 @@ herdr plugin action invoke voorman.team.factory-start
 
 `factory-start` checks the setup, installs missing skills, provisions the
 team, and dispatches the task. No task yet? Run `factory-start` anyway —
-the team comes up, and `factory-task` dispatches whenever you're ready.
+the team comes up and a **kickoff session** opens: the foreman reconnoiters
+the project and grills you into a concrete first task, then dispatches on
+your yes. Prefer to write tasks yourself? Drop `.factory/task.md` into the
+repo and invoke `factory-task` (or press `prefix+t`).
 
 The foreman takes it from there: decompose, delegate, gate, report. Watch the
 sidebar for the phase and milestone toasts, or ask for the table:
@@ -85,7 +88,8 @@ sidebar for the phase and milestone toasts, or ask for the table:
   (check, with fix hints per gap) or `…voorman.team.factory-setup` (fix).
 - **Prefer keystrokes?** Merge `config/keys-snippet.toml` into your Herdr
   config once (see [Herdr plugin](#herdr-plugin)): `prefix+u` provisions,
-  `prefix+t` dispatches, `prefix+i` reports status.
+  `prefix+t` dispatches, `prefix+g` opens a kickoff session, `prefix+i`
+  reports status.
 
 ## How it maps to Herdr
 
@@ -233,10 +237,11 @@ herdr plugin install JoeriDamme/voorman
 
 | Action | Wraps | Extra input (config dir) |
 |---|---|---|
-| `factory-start` | doctor + `factory-setup.sh` + `factory-up.sh` + `factory-task.sh` | task text: `.factory/task.md` in the project (preferred) or `task.md` in the config dir |
+| `factory-start` | doctor + `factory-setup.sh` + `factory-up.sh` + `factory-task.sh` (or `factory-kickoff.sh` when no task is found) | task text: `.factory/task.md` in the project (preferred) or `task.md` in the config dir; `kickoff = off` disables the auto session |
 | `factory-up` | `factory-up.sh <project>` | — |
 | `factory-down` | `factory-down.sh <label> --group --yes` | — |
 | `factory-task` | `factory-task.sh <project> --task-file …` | task text: `.factory/task.md` in the project (preferred) or `task.md` in the config dir; optional `task-slug` |
+| `factory-kickoff` | doctor + `factory-setup.sh` + `factory-up.sh` + `factory-kickoff.sh` | — |
 | `factory-status` | `factory-status.sh [label]` | — (works without a project) |
 | `factory-retro` | `factory-retro.sh <project> <slug>` | optional `retro-slug` (default: newest `.factory/` dir) |
 | `factory-doctor` | `factory-doctor.sh` | — (checks deps, server, skills, blueprint) |
@@ -264,7 +269,8 @@ with (1) in that case.
 The factory reports live state as Herdr metadata tokens, so the sidebar can
 show the team without asking: `$role`/`$stage` per pane (reported at
 provisioning), `$task`/`$phase` per workspace (`factory-task.sh` reports the
-slug + `intake` at dispatch; the foreman moves the phase at each milestone
+slug + `intake` at dispatch; `factory-kickoff.sh` reports `kickoff` and
+clears the task token; the foreman moves the phase at each milestone
 via `scripts/factory-stage.sh <project> <phase>` — `build`, `gate`, `closed`).
 
 To render them, merge `config/sidebar-snippet.toml` into your Herdr config
@@ -299,6 +305,9 @@ no script changes needed.
   assigned, blocking edges). Local-file tracker; no external service needed.
 - `.factory/<task-slug>/reports/<role>.md` — per-work-unit reports; chat
   replies carry one-line pointers to these files.
+- `.factory/kickoff-<date>.md` — kickoff-session records (questions,
+  answers, outcome) for tasks born in conversation rather than dispatched;
+  one file per day, sessions append.
 - Parallel development happens in Git worktrees the foreman creates
   (`herdr worktree create`), one per developer.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/):
@@ -380,3 +389,9 @@ else. See `retro/README.md` for the loop.
       end-to-end on stock Debian — fixed the plugin-context shape bug, the
       jq ≤ 1.6 keyword trap, and the stale-pane-cwd $HOME hazard; added
       factory-setup and the Node ≥ 22.20 prerequisite
+- [x] Phase 7 — kickoff sessions: a taskless `factory-start` opens a grilling
+      session instead of a dead end (foreman: recon → observations +
+      shortlist → one question at a time → confirmed `task.md` → dispatch on
+      yes); `factory-kickoff` action + `prefix+g`, `kickoff` phase token,
+      `.factory/kickoff-<date>.md` session record (live smoke-tested
+      2026-12-20)

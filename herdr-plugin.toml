@@ -15,12 +15,14 @@
 #              .factory/task.md works too and is preferred
 #   task-slug  slug override for the task action
 #   retro-slug task slug for the retro action (default: newest .factory/ dir)
+#   kickoff    "off" disables the auto kickoff session when factory-start
+#              finds no task (default: on; the kickoff action ignores it)
 #
 # Action output goes to the plugin log: herdr plugin log list --plugin voorman.team
 
 id = "voorman.team"
 name = "Voorman"
-version = "0.5.0"
+version = "0.6.0"
 min_herdr_version = "0.7.0"
 description = "Provision and run a standing team of role-based coding agents (foreman + architect, developers, reviewer, QA, docs) for a project."
 platforms = ["linux", "macos"]
@@ -44,6 +46,11 @@ command = ["scripts/plugin-action.sh", "down"]
 id = "factory-task"
 title = "Factory: dispatch the task"
 command = ["scripts/plugin-action.sh", "task"]
+
+[[actions]]
+id = "factory-kickoff"
+title = "Factory: kickoff session (grill a task with the foreman)"
+command = ["scripts/plugin-action.sh", "kickoff"]
 
 [[actions]]
 id = "factory-status"
