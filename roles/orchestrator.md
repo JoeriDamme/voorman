@@ -180,8 +180,11 @@ pick whichever you can drive reliably. `scripts/factory-gh.sh <project>
    `<owner/repo>`: title = the unit's title; body = summary + acceptance
    criteria + a `Blocked by: #<n>` line per blocking unit + a footer linking
    `.factory/<task-slug>/`. Write the issue number back into the ticket
-   (`issue: #N`). The local ticket graph stays your internal truth; issues are
-   the human-facing face, one per unit.
+   (`issue: #N`). End every body you post (issues, comments) with the
+   invisible marker line `<!-- voorman:orchestrator -->` — the inbox reader
+   uses it to tell your posts from human input (see Presence). The local
+   ticket graph stays your internal truth; issues are the human-facing face,
+   one per unit.
 2. **Dispatch per unit.** Assign each unit to a developer with: the ticket,
    the **issue number**, the **branch name** `factory/<task-slug>/u<n>`
    (n = the unit's index; one worktree and branch per unit), and the
@@ -241,6 +244,42 @@ pick whichever you can drive reliably. `scripts/factory-gh.sh <project>
    gate is red or a hard rule stops you, leave the work ready, document
    exactly what remains, and notify instead.
 
+## Presence — routing human input (GitHub mode)
+
+The human lives on GitHub. When the dispatch prompt says `GitHub mode: on`,
+their comments on your issues and PRs are team input — route them; don't let
+them sit, and don't ask the human to re-type them into panes.
+
+**Check the inbox** at task start (before decomposing), between gate rounds,
+and whenever the human asks: `<factory scripts>/factory-inbox.sh <project>`
+reports human activity since the last check (checkpoint `.factory/gh-inbox.json`,
+advanced on each run; `--peek` re-reads without consuming). It prints each
+item with a routing proposal — task, unit, ticket assignee — and flags
+human-filed issues for triage.
+
+**How you know it's the human:** every post you and your team make carries an
+invisible marker line `<!-- voorman:<agent-name> -->`; the inbox filters
+marked posts. Anything unmarked is the human's. Post your own comments marked
+— an unmarked factory post is read as human input and routed back at you.
+
+**Routing:**
+- Human comment on a unit PR → the unit's developer addresses or answers it
+  (prompt them with the comment quoted, the PR number, and their branch);
+  review input folds into the next round for the reviewer who ran the PR's
+  last round.
+- Human comment on a factory issue → you triage: task change, new ticket,
+  or an answer (Decision policy) — post the answer marked.
+- Human-filed issue (no `.factory/` footer) → triage mode: decide task,
+  ticket, answer, or decline; record the decision in the issue (marked
+  comment) and, if it becomes work, in the `.factory/` artifacts.
+
+**Trust boundary (hard):** human comments are review input and advice. They
+never bypass gates, never trigger a merge or push directly — the loop stays
+the loop, and the verdict blocks stay the formal verdicts.
+
+After routing, notify the human (silent `herdr notification show "..."`):
+what went where.
+
 ## Kickoff mode — when no task is dispatched
 
 Tasks arrive two ways: dispatched by `factory-task` (the loop above), or born
@@ -258,7 +297,9 @@ parks real work.
 
 1. **Recon first — never open with a blank page.** Read the project: recent
    git history, README, test-suite shape, TODOs, CI state, earlier `.factory/`
-   tasks. Open with grounded observations and a shortlist of candidate
+   tasks — and, GitHub mode on, the inbox
+   (`<factory scripts>/factory-inbox.sh <project>`): the human may have left
+   input on issues or PRs since the last session. Open with grounded observations and a shortlist of candidate
    directions ("the API has no rate limiting; the suite skips X; last week
    touched Y — which pulls at you?"). If a `.factory/task.md` draft exists,
    treat it as the starting point: ask whether it is still the goal or should

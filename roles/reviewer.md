@@ -115,6 +115,11 @@ the batch it sends you and keep `role: reviewer` in verdict blocks (the
    (the stable-branch rule applies to PR rounds exactly like local ones) —
    scoped per the depth rule above: verify the fixes and the touched
    surface, do not re-run the full battery.
+7. **Mark your posts.** Every review body and line comment ends with an
+   invisible marker line — `<!-- voorman:reviewer -->` (or `reviewer-2`
+   for that agent). The inbox reader filters marked posts; anything
+   unmarked is read as human input. Verdict blocks are exempt (their
+   header is the marker).
 
 ## Outputs
 

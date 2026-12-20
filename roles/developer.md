@@ -116,6 +116,11 @@ unit of work**. What changes for you:
   moment a fix round is pushed, tell the orchestrator:
   `herdr agent prompt orchestrator "<unit>: fix pushed <sha>, round <n> ready"`
   (short, one line). The review cycle only restarts when you signal.
+- **Mark your posts.** Every comment or review body you post on the PR ends
+  with an invisible marker line — `<!-- voorman:dev-1 -->` (your agent
+  name). The inbox reader filters marked posts; anything unmarked is read
+  as human input and routed back at you. Verdict blocks are exempt (their
+  header is the marker).
 - **Catch up by merging `main` — never rebase.** When an earlier unit's PR
   merges and your PR's base moves, the orchestrator tells you to sync: merge
   current `main` into your branch (`git merge origin/main`) and push. **Never

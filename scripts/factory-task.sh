@@ -132,7 +132,7 @@ GH_MODE_LINE="$(hr::gh_mode "$PROJECT")"
 GH_MODE="${GH_MODE_LINE%% *}"
 GH_PROMPT_LINE="GitHub mode: $GH_MODE_LINE."
 if [[ "$GH_MODE" == "on" ]]; then
-  GH_PROMPT_LINE="$GH_PROMPT_LINE Work the GitHub loop from your brief: decompose into units, create an issue per unit, land each through a PR with review verdicts, and merge in dependency order."
+  GH_PROMPT_LINE="$GH_PROMPT_LINE Work the GitHub loop from your brief: decompose into units, create an issue per unit, land each through a PR with review verdicts, and merge in dependency order. Check the inbox first (factory-inbox.sh) — the human may have left input since the last task."
 fi
 
 prompt_file="$(mktemp)"

@@ -398,6 +398,14 @@ beyond that scope becomes automatic.
   integration pass verifies the suite on `main`. The local ticket graph stays
   the internal truth; issues are the human-facing projection (created once,
   auto-closed on merge — no ongoing status sync).
+- **Presence (on-demand):** your comments on issues and PRs are team input.
+  `scripts/factory-inbox.sh <project>` reports what you've said since the
+  last check and where it routes (owner dev, ticket, triage for human-filed
+  issues); the orchestrator checks at task start, between rounds, and at
+  kickoff. Factory posts carry an invisible `<!-- voorman:role -->` marker
+  so the inbox can tell them from human input. A human comment is review
+  input — it never bypasses gates. Standing presence (a live listener) is
+  the deferred G3b, paired with restart resilience.
 - All agents share your `gh` identity — a PR review from your own account
   can't carry GitHub's formal "Approved" badge, so the verdict block is the
   formal verdict. Merge retries with `--admin` when branch protection
@@ -507,3 +515,10 @@ else. See `retro/README.md` for the loop.
       enforced), the orchestrator wakes on settle instead of polling, and
       green PRs merge immediately (measured on the G2 live run: the gate was
       the bottleneck, ~30 of ~66 min)
+- [x] GitHub mode (G3a) — on-demand presence: `scripts/factory-inbox.sh`
+      reports human activity on issues/PRs since the last check with routing
+      proposals (owner dev, ticket assignee, triage flag for human-filed
+      issues); factory posts carry an invisible `<!-- voorman:role -->`
+      marker; checkpoint `.factory/gh-inbox.json`; the orchestrator checks
+      at task start, between rounds, and at kickoff. Standing presence
+      (listener + restart resilience) is the deferred G3b

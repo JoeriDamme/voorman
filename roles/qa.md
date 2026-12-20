@@ -85,6 +85,10 @@ verification discipline is unchanged; the medium is the PR:
    regression the per-PR rounds missed: file it (via the orchestrator) as a
    fix unit with a minimal reproduction — never let a red integration close
    out as if it were green.
+7. **Mark your posts.** Every comment you post on the PR ends with an
+   invisible marker line — `<!-- voorman:qa -->`. The inbox reader filters
+   marked posts; anything unmarked is read as human input. Verdict blocks
+   are exempt (their header is the marker).
 
 ## Outputs
 
