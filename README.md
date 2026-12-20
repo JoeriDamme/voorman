@@ -514,7 +514,10 @@ else. See `retro/README.md` for the loop.
       contract-pinned blocked units dispatch in parallel (merge order still
       enforced), the orchestrator wakes on settle instead of polling, and
       green PRs merge immediately (measured on the G2 live run: the gate was
-      the bottleneck, ~30 of ~66 min)
+      the bottleneck, ~30 of ~66 min). Re-measured post-pass on the same
+      3-unit task shape: ~33 min dispatch → closeout (was ~66), first merge
+      +21 min, the blocked unit's PR open by +12 min instead of +46, and the
+      two reviewers gating different PRs in parallel
 - [x] GitHub mode (G3a) — on-demand presence: `scripts/factory-inbox.sh`
       reports human activity on issues/PRs since the last check with routing
       proposals (owner dev, ticket assignee, triage flag for human-filed
