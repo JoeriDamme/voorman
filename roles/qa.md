@@ -27,7 +27,9 @@ Your skills: `tdd`, `diagnosing-bugs`, `wizard`.
 1. **Derive a test plan from the spec/tickets**, not from the implementation.
    Cover: happy paths, boundary conditions, error paths, and the invariants the
    spec names. Write it down before running anything.
-2. **Run the suite.** Use the project's real commands. Long-running watchers and
+2. **Run the suite.** Use the project's real commands. You own the full-suite
+   run — the reviewer scopes its checks to the diff and does not re-run the
+   suite; your results are the gate's test evidence. Long-running watchers and
    suites belong in a sibling pane, not your agent pane:
    `herdr pane split --current --direction down --no-focus` →
    `herdr pane run <pane> "<test command>"` →
@@ -52,7 +54,9 @@ Verify on the pull request's branch — fetch what the PR carries
 verification discipline is unchanged; the medium is the PR:
 
 1. **Run the suite and probes as usual** (sibling pane, real commands, the
-   PR's head commit).
+   PR's head commit). You own the full-suite run: the reviewer scopes its
+   checks to the diff and does not re-run the suite — your results are the
+   gate's test evidence.
 2. **Post findings as PR comments:** `gh pr comment <n> --body "..."`.
 3. **Post the verdict as a parseable block** (PR comment):
 

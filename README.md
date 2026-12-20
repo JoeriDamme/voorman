@@ -500,3 +500,10 @@ else. See `retro/README.md` for the loop.
       `main` — never rebasing), and QA runs an integration pass on `main`
       after the last merge; `scripts/factory-gh.sh` + the `factory-gh` action
       show a task's issues, PRs, and verdicts at a glance
+- [x] GitHub mode speed pass — review depth scales with the diff and the
+      round (scoped delta rounds), QA owns the full suite while the reviewer
+      scopes checks to the diff, same-task PRs gate as one batch,
+      contract-pinned blocked units dispatch in parallel (merge order still
+      enforced), the orchestrator wakes on settle instead of polling, and
+      green PRs merge immediately (measured on the G2 live run: the gate was
+      the bottleneck, ~30 of ~66 min)

@@ -22,7 +22,7 @@
 
 id = "voorman.team"
 name = "Voorman"
-version = "0.9.0"
+version = "0.9.1"
 min_herdr_version = "0.7.0"
 description = "Provision and run a standing team of role-based coding agents (foreman + architect, developers, reviewer, QA, docs) for a project."
 platforms = ["linux", "macos"]

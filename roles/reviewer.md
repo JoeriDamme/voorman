@@ -38,10 +38,14 @@ Your skills: `code-review`, `pr`.
      Missing behaviour, scope creep, silent deviations.
    Run the two axes as separate passes (or sub-agents) so neither pollutes the
    other.
-3. **Mirror the project's CI.** The factory lands on `main` without pushing —
-   the project's CI jobs never run on factory work. Read the CI config
-   (e.g. `.github/workflows/`) and run what it would run (typing, lint,
-   format, tests) on the pinned diff, or name what you skipped and why.
+3. **Mirror the project's CI — scoped to the diff.** The factory lands on
+   `main` without pushing — the project's CI jobs never run on factory
+   work. Read the CI config (e.g. `.github/workflows/`) and run what it
+   would run (typing, lint, format, tests) on the pinned diff — but scope
+   it to the changed files: the relevant checks and tests, not the whole
+   suite. **QA runs the full suite in parallel; you do not re-run it** —
+   the orchestrator holds both verdicts before merging. Name what you
+   skipped and why.
 4. **Classify findings.** For each finding: severity (blocker / should-fix /
    nit), location, and a concrete suggested change. Nits never block; blockers
    and should-fixes do.
@@ -52,12 +56,25 @@ Your skills: `code-review`, `pr`.
 6. **Verdict.** `approve` or `request-changes`, with the finding list. Route
    request-changes back through the orchestrator to the responsible developer.
 
+**Depth scales with the diff and the round.** Round 1 on a small, focused
+change — a new file, no shared surface, contract pinned by the spec — runs
+the core two-axis pass plus targeted probes of the contract; the exhaustive
+battery (every edge probe, every format permutation) is for changes that
+touch shared surface or look risky. Both axes always run. Delta rounds
+(round 2+): a scoped re-review — verify each finding is addressed and the
+touched surface shows no regression; do not re-run the full battery or the
+full suite. If the delta touches a surface an earlier round verified,
+re-verify that surface.
+
 ## GitHub mode — when the dispatch prompt says `GitHub mode: on`
 
 You review on the pull request, where the human can watch the exchange. The
 two-axis review is unchanged; the medium is the PR. In decomposition each
 unit of work carries its own PR — review the PR the orchestrator sends you,
-one pinned baseline per PR.
+one pinned baseline per PR. When the orchestrator gates several PRs of the
+same task in one round, review them as **one batch**: a single pass over the
+shared surface (spec, conventions, baselines), per-PR findings and verdicts,
+one report append — not N full passes.
 
 1. **Review the PR's diff** as usual: `gh pr view <n>`, `gh pr diff <n>`;
    pin the baseline (the PR's base) like you pin it locally.
@@ -92,7 +109,9 @@ one pinned baseline per PR.
    summary, not a replacement.
 6. **Re-review rounds.** `CHANGES_REQUESTED` routes back through the
    orchestrator to the developer; when they push fixes, review the new delta
-   (the stable-branch rule applies to PR rounds exactly like local ones).
+   (the stable-branch rule applies to PR rounds exactly like local ones) —
+   scoped per the depth rule above: verify the fixes and the touched
+   surface, do not re-run the full battery.
 
 ## Outputs
 

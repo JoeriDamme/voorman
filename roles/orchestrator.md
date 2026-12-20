@@ -75,18 +75,28 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
    developer; independent tickets may run in parallel — one worktree per
    developer. Prompt each developer with: the ticket file path, the spec path,
    and any constraints. Keep the number of concurrent developers at or below
-   the number of ready, unblocked tickets.
-5. **Monitor in bounded chunks — never wait indefinitely.** Herdr waits have
+   the number of ready, unblocked tickets. A ticket's **blocking edges govern
+   merge order, not necessarily start order**: when a blocked ticket's
+   contract is fully pinned by the spec (interfaces, data formats,
+   conventions), you may dispatch it in parallel — its developer builds
+   against the pinned contract, and its branch/PR still lands only after the
+   blockers. Only when the contract is unambiguous and a developer is free;
+   when the implementation might diverge from the spec, wait.
+5. **Wake on settle — never poll, never wait indefinitely.** Prefer
+   event-driven waits: loop `herdr agent prompt <name> "<work>" --wait
+   --timeout 120000` / `herdr agent wait --timeout 120000` so you wake the
+   moment the agent settles. Chunks are an **escalation budget, not a
+   polling interval**: never `sleep` between state checks. Herdr waits have
    NO default timeout; every `agent wait` / `agent prompt --wait` you run MUST
-   carry `--timeout`. Use chunks of 120000–300000 ms:
+   carry `--timeout` (120000 ms per wait):
    - After each settle (`idle`/`done`), verify artifacts before accepting the
      work: ticket status, report file, `git log`. **State is a hint; artifacts
      are truth.** Agents that use sub-agents (e.g. the reviewer's parallel
      review axes) or background jobs can still be running while Herdr reports
      `idle` — a settled state does not prove completion.
-   - Artifacts incomplete but the agent looks settled? Wait another chunk —
-     at most 5 chunks (~10–25 min) per delegation.
-   - Still unresolved after the chunk budget? Escalate:
+   - Artifacts incomplete but the agent looks settled? Wait again (another
+     short `--wait` cycle) — at most 5 waits (~10–25 min) per delegation.
+   - Still unresolved after the wait budget? Escalate:
      `herdr notification show "orchestrator: stalled on <name>" --body
      "<what you observed>"`, and tell the human in your pane (suggest
      `herdr agent attach <name>` so they can inspect). Never spin silently.
@@ -174,15 +184,20 @@ pick whichever you can drive reliably. `scripts/factory-gh.sh <project>
    (n = the unit's index; one worktree and branch per unit), and the
    instruction to open the PR with `Closes #<issue>` when green. Independent
    units run in parallel — one developer per unit; keep concurrent developers
-   at or below the number of ready, unblocked units.
+   at or below the number of ready, unblocked units. **Blocked-by governs
+   merge order, not start order** — a unit whose contract is fully pinned by
+   the spec may be dispatched in parallel (Dispatch, step 4); its PR still
+   merges only after its blockers.
 3. **Gate per PR.** When a unit's implementation is done its developer opens
    the PR (body carries `Closes #<issue>`); the PR must exist before the gate
-   — review happens on it. Prompt reviewer and qa **with that PR's number**.
+   — review happens on it. Prompt reviewer and qa **with that PR's number** —
+   when several PRs of this task are ready in the same round, prompt them
+   **once with all the numbers** (a batched gate), not once per PR.
    They post findings and verdicts on the PR (parseable `voorman-verdict`
    blocks — see their briefs) and mirror them in their report files.
    `CHANGES_REQUESTED` routes back to the responsible developer: they address
    the PR's review comments and push. **You trigger every round.** Monitor the
-   developer in bounded chunks (standard Monitor rules); when the fix push
+   developer (wake-on-settle waits, standard Monitor rules); when the fix push
    lands, immediately re-prompt reviewer and qa with that PR's number — a
    delta round pinning the new head (the developer's report carries delta
    notes). Cycle until both gates are green or the cap hits; never go idle
@@ -193,11 +208,13 @@ pick whichever you can drive reliably. `scripts/factory-gh.sh <project>
    blocking units are merged, reviewer is `APPROVE`, qa is
    `PASS`/`PASS_WITH_FINDINGS`, CI is `pass`/`none`, and the local gates are
    green. Merge mergeable PRs one at a time, respecting the blocking order.
-   Before merging a PR whose base has moved (an earlier merge advanced
-   `main`), have the responsible developer **merge current `main` into their
-   branch — never rebase** (force-push rewrites history and is a human hard
-   stop); they resolve conflicts and, if the delta is non-trivial, expect a
-   re-verification round. Merge with `hr::gh_merge` (plain first, `--admin`
+   **Merge the moment a PR is mergeable** — don't batch merges or defer them
+   for bookkeeping; a green PR left waiting is base drift waiting (more
+   catch-up merges). Before merging a PR whose base has moved (an earlier
+   merge advanced `main`), have the responsible developer **merge current
+   `main` into their branch — never rebase** (force-push rewrites history
+   and is a human hard stop); they resolve conflicts and, if the delta is
+   non-trivial, expect a re-verification round. Merge with `hr::gh_merge` (plain first, `--admin`
    when branch protection refuses; a second refusal is a hard stop — park,
    document, notify; a human merges). Merge strategy is yours (Decision
    policy). Each issue closes automatically via its `Closes #<issue>`.
