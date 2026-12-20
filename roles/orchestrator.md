@@ -181,9 +181,14 @@ pick whichever you can drive reliably. `scripts/factory-gh.sh <project>
    They post findings and verdicts on the PR (parseable `voorman-verdict`
    blocks — see their briefs) and mirror them in their report files.
    `CHANGES_REQUESTED` routes back to the responsible developer: they address
-   the PR's review comments and push. **At most 3 review rounds per gate —
-   after that, park: notify the human, document what remains, move on.** Never
-   loop forever.
+   the PR's review comments and push. **You trigger every round.** Monitor the
+   developer in bounded chunks (standard Monitor rules); when the fix push
+   lands, immediately re-prompt reviewer and qa with that PR's number — a
+   delta round pinning the new head (the developer's report carries delta
+   notes). Cycle until both gates are green or the cap hits; never go idle
+   between rounds — a gate you stop triggering stalls the whole loop.
+   **At most 3 review rounds per gate — after that, park: notify the human,
+   document what remains, move on.** Never loop forever.
 4. **Merge in dependency order.** A unit's PR is mergeable when all its
    blocking units are merged, reviewer is `APPROVE`, qa is
    `PASS`/`PASS_WITH_FINDINGS`, CI is `pass`/`none`, and the local gates are

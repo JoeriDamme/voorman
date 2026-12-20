@@ -112,6 +112,10 @@ unit of work**. What changes for you:
   thread when done. Repeat until the reviewer's verdict is `APPROVE` —
   the orchestrator caps the rounds; if you and the reviewer are going in
   circles, say so in your report instead of grinding.
+- **Your push is the round signal.** Report files do not wake anyone. The
+  moment a fix round is pushed, tell the orchestrator:
+  `herdr agent prompt orchestrator "<unit>: fix pushed <sha>, round <n> ready"`
+  (short, one line). The review cycle only restarts when you signal.
 - **Catch up by merging `main` — never rebase.** When an earlier unit's PR
   merges and your PR's base moves, the orchestrator tells you to sync: merge
   current `main` into your branch (`git merge origin/main`) and push. **Never
