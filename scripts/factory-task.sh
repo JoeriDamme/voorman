@@ -29,6 +29,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=lib/herdr.sh
 source "$ROOT/scripts/lib/herdr.sh"
+# shellcheck source=lib/github.sh
+source "$ROOT/scripts/lib/github.sh"
 
 PROJECT=""
 TASK_FILE=""
@@ -124,6 +126,15 @@ if [[ $DRY_RUN -eq 0 ]]; then
 fi
 
 # ---- dispatch prompt ---------------------------------------------------------
+# GitHub mode is resolved once, here, and stated in the prompt — the foreman
+# follows it without re-guessing (README "GitHub mode").
+GH_MODE_LINE="$(hr::gh_mode "$PROJECT")"
+GH_MODE="${GH_MODE_LINE%% *}"
+GH_PROMPT_LINE="GitHub mode: $GH_MODE_LINE."
+if [[ "$GH_MODE" == "on" ]]; then
+  GH_PROMPT_LINE="$GH_PROMPT_LINE Work the GitHub loop from your brief: create the task's issue, land through a PR with review verdicts, merge on approval."
+fi
+
 prompt_file="$(mktemp)"
 trap 'rm -f "$prompt_file"' EXIT
 cat > "$prompt_file" <<EOF
@@ -131,6 +142,8 @@ New task dispatched via factory-task.sh (factory blueprint version: $FACTORY_VER
 
 Task slug: $SLUG
 Project:   $PROJECT
+Factory scripts: $ROOT/scripts
+$GH_PROMPT_LINE
 
 Task:
 $TASK
@@ -144,6 +157,7 @@ EOF
 
 hr::info "task '$SLUG' -> orchestrator (workspace: $LABEL, blueprint: $FACTORY_VERSION)"
 hr::info "project: $PROJECT"
+hr::info "github mode: $GH_MODE_LINE"
 
 if [[ $DRY_RUN -eq 1 ]]; then
   hr::info ""

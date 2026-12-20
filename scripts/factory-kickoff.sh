@@ -27,6 +27,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=lib/herdr.sh
 source "$ROOT/scripts/lib/herdr.sh"
+# shellcheck source=lib/github.sh
+source "$ROOT/scripts/lib/github.sh"
 
 PROJECT=""
 LABEL_OVERRIDE=""
@@ -99,6 +101,8 @@ if [[ $DRY_RUN -eq 0 ]]; then
 fi
 
 # ---- dispatch prompt ---------------------------------------------------------
+GH_MODE_LINE="$(hr::gh_mode "$PROJECT")"
+
 prompt_file="$(mktemp)"
 trap 'rm -f "$prompt_file"' EXIT
 cat > "$prompt_file" <<EOF
@@ -106,6 +110,7 @@ Kickoff session dispatched via factory-kickoff.sh (factory blueprint version: $F
 
 Project: $PROJECT
 Factory scripts: $ROOT/scripts
+GitHub mode: $GH_MODE_LINE (a task confirmed by the session is dispatched under it)
 
 No task is dispatched. Run your brief's Kickoff mode: recon the project first
 (git log, README, tests, TODOs, CI), then open the session with grounded

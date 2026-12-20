@@ -7,6 +7,8 @@
 # time something feels off:
 #
 #   scripts/factory-doctor.sh
+#   scripts/factory-doctor.sh <project-dir>   (optional: also reports the
+#       project's GitHub-mode state and branch-protection visibility)
 #   herdr plugin action invoke voorman.team.factory-doctor
 #
 # Deliberately dependency-free: no herdr/jq required (discovering what is
@@ -72,6 +74,17 @@ if command -v "$kind" >/dev/null 2>&1; then
   pass "agent CLI: $kind"
 else
   warn "agent CLI: $kind" "blueprint default not on PATH — set defaults.agent_kind in factory.toml to an installed agent"
+fi
+
+# ---- gh CLI (GitHub mode — optional: the core factory works without it) ------
+if command -v gh >/dev/null 2>&1; then
+  if gh auth status >/dev/null 2>&1; then
+    pass "gh CLI (authenticated)"
+  else
+    warn "gh CLI" "not authenticated — GitHub mode needs it: gh auth login"
+  fi
+else
+  warn "gh CLI" "not on PATH — GitHub mode unavailable (brew install gh); the rest of the factory works without it"
 fi
 
 # ---- skills (the global directory for the blueprint's agent kind) ------------
@@ -157,6 +170,53 @@ if command -v herdr >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 \
   if [[ $fs_issues -eq 0 ]]; then
     n_ws="$(printf '%s\n' $factory_ws | grep -c . || true)"
     pass "factory state: $n_ws factory workspace(s), no remnants"
+  fi
+fi
+
+# ---- optional project scope: GitHub-mode visibility ---------------------------
+# factory-doctor.sh <project-dir>: report the project's GitHub-mode state and,
+# when it is on, a best-effort look at branch protection (the factory merges
+# with --admin and parks when protection refuses — knowing early is kinder).
+# The plugin action runs doctor without arguments, so this never changes the
+# action surface. Detection is pure git parsing (lib/github.sh); the protection
+# read needs gh + jq + timeout(1) and is skipped without them.
+if [[ $# -gt 0 && -d "${1:-}" ]]; then
+  # shellcheck source=lib/github.sh
+  source "$ROOT/scripts/lib/github.sh"
+  gh_line="$(hr::gh_mode "$1")"
+  gh_mode="${gh_line%% *}"
+  if [[ "$gh_mode" == "on" ]]; then
+    gh_repo="${gh_line#* }"
+    pass "github mode: on ($gh_repo)"
+    if command -v gh >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 \
+       && gh auth status >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1; then
+      defbranch="$(timeout 15 gh api "repos/$gh_repo" --jq '.default_branch' 2>/dev/null || true)"
+      prot=""
+      if [[ -n "$defbranch" ]]; then
+        prot="$(timeout 15 gh api "repos/$gh_repo/branches/$defbranch/protection" 2>/dev/null || true)"
+      fi
+      if [[ -n "$prot" ]]; then
+        prot_note="$(jq -r --arg b "$defbranch" '
+            ([ (.required_pull_request_reviews // empty | if . != null then "required reviews" else empty end) ]
+             + [ (.required_status_checks // empty | .contexts // [])[] ]) as $items
+          | if ($items | length) == 0
+              then "branch protection: none visible on \($b)"
+              else "branch protection on \($b): \($items | join(", "))" end' <<<"$prot" 2>/dev/null || true)"
+        if [[ -n "$prot_note" ]]; then
+          if [[ "$prot_note" == *"none visible"* ]]; then
+            pass "$prot_note"
+          else
+            warn "$prot_note" "merges may be refused — the factory retries with --admin, then parks and notifies"
+          fi
+        fi
+      else
+        warn "branch protection: not readable" "no admin access (or no timeout(1)) — merges may need --admin or a human; the factory parks in that case"
+      fi
+    else
+      pass "github mode: on ($gh_repo) — protection not checked (needs gh auth + jq + timeout(1))"
+    fi
+  else
+    pass "github mode: $gh_line"
   fi
 fi
 

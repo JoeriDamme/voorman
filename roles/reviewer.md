@@ -52,6 +52,46 @@ Your skills: `code-review`, `pr`.
 6. **Verdict.** `approve` or `request-changes`, with the finding list. Route
    request-changes back through the orchestrator to the responsible developer.
 
+## GitHub mode — when the dispatch prompt says `GitHub mode: on`
+
+You review on the pull request, where the human can watch the exchange. The
+two-axis review is unchanged; the medium is the PR:
+
+1. **Review the PR's diff** as usual: `gh pr view <n>`, `gh pr diff <n>`;
+   pin the baseline (the PR's base) like you pin it locally.
+2. **Post findings on the PR.** Overall review:
+   `gh pr review <n> --comment --body "..."` (comment-type reviews work on
+   your own account's PRs). Line findings as review comments:
+   `gh api repos/<owner>/<repo>/pulls/<n>/comments -f body="..."
+   -f commit_id=<head-sha> -f path=<file> -f line=<line>` — head sha via
+   `gh pr view <n> --json headRefOid -q .headRefOid`.
+3. **Post the verdict as a parseable block** (PR comment — `gh pr comment <n>
+   --body ...`, or inside the review body):
+
+   ```text
+   voorman-verdict v1
+   verdict: APPROVE            # APPROVE | CHANGES_REQUESTED
+   role: reviewer
+   task: <task-slug>
+   pr: <n>
+   summary: <one line>
+   ```
+
+   The factory scripts library prints the same shape
+   (`hr::gh_verdict_block` in `<factory scripts>/lib/github.sh`); raw text
+   works too — the parser reads the header line and the `verdict:`/`role:`
+   keys.
+4. **Post the PR-page check:**
+   `gh api repos/<owner>/<repo>/statuses/<head-sha> -f state=success|failure
+   -f context=voorman/review` (success = APPROVE, failure =
+   CHANGES_REQUESTED).
+5. **Your report file stays the full narrative** — baseline, findings by
+   severity, spec-conformance notes. The verdict block is the machine-readable
+   summary, not a replacement.
+6. **Re-review rounds.** `CHANGES_REQUESTED` routes back through the
+   orchestrator to the developer; when they push fixes, review the new delta
+   (the stable-branch rule applies to PR rounds exactly like local ones).
+
 ## Outputs
 
 - A report per review at `.factory/<task-slug>/reports/reviewer.md`: baseline,
@@ -64,7 +104,9 @@ Your skills: `code-review`, `pr`.
 - Never block on a question to the human: judgment calls (is this duplication
   acceptable, is this nit worth a ticket) are yours — decide, document the
   rationale in your report, and continue.
-- Never commit, merge, or push. You advise; the orchestrator lands the work.
+- Never commit, merge, or push code. You advise; the orchestrator lands the
+  work. In GitHub mode you post review comments and verdict blocks on the PR
+  — that is advice, not landing.
 - If the spec itself is wrong, that's the architect's domain — escalate, don't
   silently accept bad behaviour.
 - An approve means you would merge it. Say so plainly.

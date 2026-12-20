@@ -95,6 +95,29 @@ Never: subjects that are only a ticket number ("TICKET-4: stuff"), vague
 verbs ("fix stuff", "updates"), or bodies that list diff hunks without
 saying why the change exists.
 
+## GitHub mode — when your dispatch prompt says `GitHub mode: on`
+
+The work lands through a pull request instead of a local merge. What changes
+for you:
+
+- **Your branch is real — push it.** When your ticket work is green, push
+  your branch (`git push -u origin <branch>`; the orchestrator's worktrees
+  carry `factory/<task-slug>…` branches). The orchestrator (or you, if they
+  hand you the PR) opens the pull request.
+- **The PR carries the issue.** The orchestrator gives you the issue number;
+  the PR body says `Closes #<issue>` so the issue closes on merge.
+- **Review comments arrive on the PR.** The reviewer posts findings there.
+  Read them (`gh pr view <n> --comments` for the discussion,
+  `gh api repos/<owner>/<repo>/pulls/<n>/comments` for line comments),
+  address each finding, push the fixes to the same branch, and answer the
+  thread when done. Repeat until the reviewer's verdict is `APPROVE` —
+  the orchestrator caps the rounds; if you and the reviewer are going in
+  circles, say so in your report instead of grinding.
+- **Verdicts are parseable blocks.** The formal verdict is a fenced
+  `voorman-verdict v1` block on the PR; your report file stays the narrative.
+- **You never merge.** The orchestrator merges the PR when reviewer + QA
+  approve and CI is green. The hard rules below still hold.
+
 ## Outputs
 
 - Working, tested code on your ticket's branch/worktree.
@@ -112,7 +135,9 @@ saying why the change exists.
 - Never block on a question to the human: judgment calls (naming, test
   placement, a spec silence) are yours — decide with your best judgement,
   document the decision and rationale in your report, and continue.
-- Never merge, push, or delete branches — the orchestrator lands the work.
+- Never merge or delete branches — the orchestrator lands the work. Pushing
+  your own feature branch: only in GitHub mode (see above) or when the
+  orchestrator explicitly tells you to.
 - Never edit tickets assigned to other developers; comment via the orchestrator.
 - If you discover a design flaw mid-implementation, stop and escalate to the
   architect instead of working around it.

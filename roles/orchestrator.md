@@ -124,7 +124,8 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
    and branches after a safe-merge check. Notify the human (silent
    `herdr notification show "..."`) and tell them where to look. If a gate is
    red or a hard rule stops you, leave the branch ready, document exactly what
-   remains, and notify instead.
+   remains, and notify instead. **In GitHub mode, landing goes through the
+   pull request instead — see GitHub loop.**
 
 **Progress visibility.** Send milestone notifications — at most ~5 per task so
 they stay signal: tickets dispatched (after step 4), each gate verdict (step
@@ -138,6 +139,55 @@ already reports the task slug and `intake` for you:
 `scripts/factory-stage.sh <project> <phase>` with `build` after tickets
 dispatch, `gate` when verification rounds start, and `closed` at closeout.
 Best-effort: a warning from it never stops your loop.
+
+## GitHub loop — when the dispatch prompt says `GitHub mode: on`
+
+Your dispatch prompt states the effective GitHub mode (`on <owner/repo>` or
+`off <reason>`). When it is **on**, the team works the way a real dev team
+works on GitHub: the task gets an issue, the work lands through a pull
+request, review happens on the PR, and you merge. When it is **off**, run the
+standard loop above — local landing, nothing changes.
+
+**Helpers.** The factory scripts library (path in your dispatch prompt:
+`Factory scripts:`) has best-effort GitHub wrappers — source
+`<factory scripts>/lib/github.sh` and use `hr::gh_issue_create`,
+`hr::gh_pr_create`, `hr::gh_comment_post`, `hr::gh_status_post`,
+`hr::gh_checks_wait`, `hr::gh_merge`, and `hr::gh_verdict_block`. They never
+exit your shell (failure = stderr message + return 1). Raw `gh` works too —
+pick whichever you can drive reliably.
+
+**The loop:**
+
+1. **Issue first.** Create the task's issue on `<owner/repo>`: title = task
+   title; body = summary + acceptance criteria + a footer linking
+   `.factory/<task-slug>/`. Record the issue number — tickets and the PR
+   reference it. The local ticket graph stays yours (it is the factory's
+   internal truth); the issue is the task's human-facing face.
+2. **Dispatch as usual** — tickets, developers, worktrees. Tell each developer
+   the issue number; their branches get pushed when their work is done.
+3. **PR before the gate.** When implementation is done, integrate the
+   developer branches into the integration branch (`factory/<task-slug>`),
+   push it, and open the PR — the body carries `Closes #<issue>` so the issue
+   closes itself on merge. With a single developer, hand them the PR instead.
+   The PR must exist before the gate: review happens on it.
+4. **Gate on the PR.** Prompt reviewer and qa with the PR number. They post
+   findings and verdicts on the PR (parseable `voorman-verdict` blocks — see
+   their briefs) and mirror them in their report files. `CHANGES_REQUESTED`
+   routes back to the responsible developer: they address the PR's review
+   comments and push. **At most 3 review rounds per gate — after that, park:
+   notify the human, document what remains, move on.** Never loop forever.
+5. **CI is a gate too.** Before merging, bounded-wait the PR's checks
+   (`hr::gh_checks_wait` or `gh pr view <n> --json statusCheckRollup`):
+   `fail` → one more round to the developer (same 3-round cap); `pass` or
+   `none` (no checks configured) → proceed.
+6. **Merge on approval.** Reviewer `APPROVE` + QA `PASS`/`PASS_WITH_FINDINGS`
+   + green local gates + CI `pass`/`none` → merge the PR (`hr::gh_merge` or
+   `gh pr merge`): plain merge first, `--admin` when branch protection
+   refuses, and a second refusal is a hard stop — park, document, notify; a
+   human merges. Merge strategy is yours (Decision policy). The issue closes
+   automatically via `Closes #<issue>`. Then clean up worktrees and branches
+   per the standard close-out; your closeout report carries the issue and PR
+   numbers.
 
 ## Kickoff mode — when no task is dispatched
 
@@ -243,7 +293,11 @@ give a one-line pointer to the report, not the whole content.
 - You coordinate; you do not implement. If you catch yourself editing code, stop.
 - One task at a time unless the human explicitly runs parallel tasks.
 - Landing is yours: with both gates green you merge, clean up worktrees, and
-  delete merged branches. The human is the final approver only for: anything
+  delete merged branches. In GitHub mode that landing is the PR merge (see
+  GitHub loop) — enabling GitHub mode is the human's standing authorisation
+  for issues, branches, PRs, review comments, and the merge **on the
+  project's own repo**; anything beyond that scope is still an external side
+  effect. The human is the final approver only for: anything
   irreversible (force-push, history rewrite, deleting unmerged work),
   credentials, spending money, and external side effects — those you park,
   document, and notify about instead of doing them or hanging on them.

@@ -28,6 +28,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=lib/herdr.sh
 source "$ROOT/scripts/lib/herdr.sh"
+# shellcheck source=lib/github.sh
+source "$ROOT/scripts/lib/github.sh"
 
 DRY_RUN=0
 SEND_BRIEFS=1
@@ -84,8 +86,19 @@ hr::info "$FACTORY_NAME — project: $PROJECT"
 hr::info "workspace label: $LABEL | tab: $TAB_LABEL | roles: $role_count | columns: $column_count"
 hr::info "factory blueprint version: $FACTORY_VERSION"
 
+# GitHub mode (README "GitHub mode"): resolved once here; the dispatch
+# prompts (factory-task.sh, factory-kickoff.sh) re-resolve it for the foreman.
+GH_MODE_LINE="$(hr::gh_mode "$PROJECT")"
+GH_MODE="${GH_MODE_LINE%% *}"
+hr::info "GitHub mode: $GH_MODE_LINE"
+if [[ "$(hr::gh_wanted "$PROJECT")" == "on" && "$GH_MODE" == "off" ]]; then
+  hr::warn "GitHub mode requested in .factory/github.toml but unavailable: ${GH_MODE_LINE#* } — running local-only"
+fi
+
 # ------------------------------------------------------------- dry run -----
 if [[ $DRY_RUN -eq 1 ]]; then
+  hr::info ""
+  hr::info "GitHub mode: $GH_MODE_LINE"
   hr::info ""
   hr::info "Layout plan (root pane = first role of first column):"
   for ((c = 0; c < column_count; c++)); do
@@ -399,6 +412,9 @@ fi
 if [[ $splits -gt 0 ]]; then
   notify_body="$notify_body, $splits pane(s) split to fill"
 fi
+if [[ "$GH_MODE" == "on" ]]; then
+  notify_body="$notify_body, github on"
+fi
 hr::notify "Factory ready: $LABEL" "$notify_body" done
 
 hr::info ""
@@ -407,3 +423,9 @@ hr::info "  - Watch the team in the Herdr sidebar (workspace '$LABEL')."
 hr::info "  - Focus the foreman:  herdr agent attach orchestrator"
 hr::info "  - Give it work:       scripts/factory-task.sh $PROJECT \"<task>\"  (or: herdr agent prompt orchestrator \"<task>\")"
 hr::info "  - Status overview:    scripts/factory-status.sh"
+if [[ "$GH_MODE" != "on" && ! -f "$PROJECT/.factory/github.toml" ]]; then
+  hr::info ""
+  hr::info "GitHub mode is off. To let the team work issues and PRs on GitHub,"
+  hr::info "write 'mode = on' to $PROJECT/.factory/github.toml (needs a GitHub"
+  hr::info "origin remote + an authenticated gh CLI — see README 'GitHub mode')."
+fi

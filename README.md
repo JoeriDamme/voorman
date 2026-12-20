@@ -329,9 +329,67 @@ no script changes needed.
   parked and documented, never hung on.
 - **Landing:** with reviewer APPROVE + QA PASS + green suite, the orchestrator
   merges to `main` itself (fast-forward by default), smoke-tests, and cleans up
-  worktrees/branches. You can override any decision with a follow-up task.
+  worktrees/branches. In GitHub mode the landing is the PR merge instead — see
+  next section. You can override any decision with a follow-up task.
 - **Notifications are silent** (no sound): milestones and closeout arrive as
   quiet notifications you read when you're back.
+
+## GitHub mode
+
+By default the factory lands work locally and never touches a remote. GitHub
+mode flips that: the team behaves like a real dev team on GitHub — the
+orchestrator creates an **issue** for the task, developers work branches and
+open a **pull request**, the reviewer posts review comments and a verdict on
+the PR, developers fix and push until it's approved, QA verifies on the PR,
+and the orchestrator **merges** when both gates are green and CI passes. The
+issue closes itself on merge. You can watch the whole thing happen on GitHub
+— and join in: a human comment on the PR is review input like any other.
+
+**Enable it per project** (it is opt-in, and the default is off):
+
+```toml
+# <project>/.factory/github.toml
+mode = on
+```
+
+GitHub mode then runs only when the project is a git repo with a GitHub
+`origin` remote and the `gh` CLI is installed and authenticated
+(`gh auth login`). Missing any of those, the factory says so and runs the
+local path — a downgrade is never an error. A project rules file that
+forbids pushing (`.factory/rules.md`) overrides the switch: the factory
+refuses to run GitHub mode on a project whose own rules say don't push.
+Enabling the mode is the project's standing authorisation for issues,
+branches, PRs, review comments, and the merge **on its own repo** — nothing
+beyond that scope becomes automatic.
+
+**How it works:**
+
+- The dispatch prompt states the effective mode (`GitHub mode: on owner/repo`);
+  the team follows it without re-guessing. `scripts/lib/github.sh` carries
+  the helpers (issue/PR create, verdict post/parse, bounded CI wait,
+  merge-with-admin-fallback); the role briefs carry the loop.
+- Review verdicts are parseable blocks posted as PR comments — the
+  machine-readable summary; report files stay the narrative:
+
+  ```text
+  voorman-verdict v1
+  verdict: APPROVE            # reviewer: APPROVE | CHANGES_REQUESTED
+  role: reviewer              # qa: PASS | PASS_WITH_FINDINGS | FAIL
+  task: <task-slug>
+  pr: <number>
+  summary: <one line>
+  ```
+
+  Each verdict is also posted as a PR-page check (`voorman/review`,
+  `voorman/qa`).
+- The review loop is bounded: at most 3 rounds per gate, then the factory
+  parks and notifies you. CI is a gate too — a bounded wait before merge;
+  red CI sends one more round to the developer.
+- All agents share your `gh` identity — a PR review from your own account
+  can't carry GitHub's formal "Approved" badge, so the verdict block is the
+  formal verdict. Merge retries with `--admin` when branch protection
+  refuses; a second refusal parks and notifies you (a hard stop: a human
+  merges).
 
 ## Self-improvement
 
@@ -369,6 +427,15 @@ else. See `retro/README.md` for the loop.
   kinds, `~/.claude/skills/` for claude, `~/.hermes/skills/` for hermes)
   or the *target project* (`.agents/skills/`, `.claude/skills/`) — not in
   this factory repo. After changing `agent_kind`, re-run `factory-setup`.
+- **GitHub mode won't turn on** — `factory-up` prints the effective mode and
+  why it is off (missing `.factory/github.toml`, no GitHub `origin` remote,
+  `gh` not installed/authenticated, or a rules file forbidding pushes). Fix
+  the cause, or leave it off — local landing is the default and never an
+  error path.
+- **The orchestrator parked instead of merging a PR** — branch protection
+  refused even the `--admin` retry, or a gate stayed red past its round cap.
+  That is a deliberate hard stop: the notification and the task's reports say
+  what remains; merge it yourself or dispatch a follow-up. See GitHub mode.
 
 ## Roadmap
 
@@ -405,3 +472,11 @@ else. See `retro/README.md` for the loop.
       canonical layout, guarded by label + liveness), the rest split-to-fill;
       `factory-doctor` grew a factory-state lens (incomplete teams, worktree
       remnants) (live smoke-tested 2026-12-20)
+- [x] Phase 9 — GitHub mode (G1): the team works like a real dev team on
+      GitHub — orchestrator creates the task's issue, work lands through a PR,
+      review happens on the PR (parseable `voorman-verdict` blocks + PR-page
+      checks), bounded review/CI rounds, orchestrator merges on approval
+      (admin-fallback, park on refusal). Opt-in per project
+      (`.factory/github.toml`), auto-downgrades to local-only when a GitHub
+      remote or `gh` auth is missing, refuses against push-forbidding rules;
+      `scripts/lib/github.sh` carries detection + helpers

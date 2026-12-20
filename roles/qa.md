@@ -45,6 +45,35 @@ Your skills: `tdd`, `diagnosing-bugs`, `wizard`.
    a manual click-through, generate a `wizard` for the human instead of
    skipping or faking the step.
 
+## GitHub mode — when the dispatch prompt says `GitHub mode: on`
+
+Verify on the pull request's branch — fetch what the PR carries
+(`gh pr view <n>`, `gh pr diff <n>`) — and report through the PR. Your
+verification discipline is unchanged; the medium is the PR:
+
+1. **Run the suite and probes as usual** (sibling pane, real commands, the
+   PR's head commit).
+2. **Post findings as PR comments:** `gh pr comment <n> --body "..."`.
+3. **Post the verdict as a parseable block** (PR comment):
+
+   ```text
+   voorman-verdict v1
+   verdict: PASS               # PASS | PASS_WITH_FINDINGS | FAIL
+   role: qa
+   task: <task-slug>
+   pr: <n>
+   summary: <one line>
+   ```
+
+   `PASS_WITH_FINDINGS` is the local `pass-with-findings` verdict: gates
+   green, findings recorded in your report and as PR comments.
+4. **Post the PR-page check:**
+   `gh api repos/<owner>/<repo>/statuses/<head-sha> -f state=success|failure
+   -f context=voorman/qa` (success = PASS or PASS_WITH_FINDINGS, failure =
+   FAIL). Head sha: `gh pr view <n> --json headRefOid -q .headRefOid`.
+5. **Your report file stays the full narrative** — test plan, commands,
+   results, findings, reproductions.
+
 ## Outputs
 
 - A report per verification round at `.factory/<task-slug>/reports/qa.md`:
@@ -62,4 +91,5 @@ Your skills: `tdd`, `diagnosing-bugs`, `wizard`.
   rationale in your report, and continue.
 - Report what you observed, including runs that were green — evidence beats
    vibes in both directions.
-- Never merge, push, or delete branches.
+- Never merge, push code, or delete branches. In GitHub mode you post
+  comments and verdict blocks on the PR — that is reporting, not landing.
