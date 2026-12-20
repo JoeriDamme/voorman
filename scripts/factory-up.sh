@@ -15,9 +15,11 @@
 #   --label L     Override the workspace label from factory.toml.
 #   -h, --help    Show this help.
 #
-# Idempotent: re-running reuses live agents by name and places any missing
-# roles into free shell panes of the team tab. For the canonical layout,
-# run against a fresh workspace (or close the old one with factory-down.sh).
+# Idempotent: re-running reuses live agents by name. The full roster always
+# gets a pane: missing roles fill free shell panes of the team tab; when the
+# tab cannot accommodate them and nothing live would be lost, it is rebuilt
+# (closed and recreated with the canonical layout); otherwise new panes are
+# split in (hybrid layout — factory-down.sh + factory-up.sh for pristine).
 #
 # Compatible with bash 3.2 (macOS system bash).
 
@@ -140,20 +142,51 @@ roster_idx() { # $1 = role id -> prints roster index
   return 1
 }
 
+# Canonical layout on a root pane: columns split right (optional ratios),
+# roles within a column stack downward. Fills role_pane[] for every roster
+# role. Used for fresh workspaces and for rebuilding a degraded team tab.
+place_canonical_layout() { # $1 = root pane
+  local container=() c prev pane idx row rid ratio
+  container[0]="$1"
+  for ((c = 1; c < column_count; c++)); do
+    ratio="$(jq -r ".layout.column_ratios[$((c - 1))] // empty" <<<"$CONFIG_JSON")"
+    container[$c]="$(hr::pane_split "${container[$((c - 1))]}" right "$ratio")"
+  done
+  for ((c = 0; c < column_count; c++)); do
+    prev=""
+    row=0
+    while read -r rid; do
+      if [[ $row -eq 0 ]]; then
+        pane="${container[$c]}"
+      else
+        pane="$(hr::pane_split "$prev" down)"
+      fi
+      idx="$(roster_idx "$rid")"
+      role_pane[$idx]="$pane"
+      prev="$pane"
+      row=$((row + 1))
+    done < <(jq -r ".layout.columns[$c][]" <<<"$CONFIG_JSON")
+  done
+}
+
 # ------------------------------------------------------------- workspace ---
 workspace_id="$(hr::workspace_find "$LABEL")"
 new_workspace=0
 root_pane=""
 tab_id=""
+tab_is_factory=0
 if [[ -n "$workspace_id" ]]; then
   hr::info ""
   hr::info "Reusing workspace '$LABEL' ($workspace_id)"
-  tab_id="$(herdr tab list --workspace "$workspace_id" \
-    | jq -r --arg tlabel "$TAB_LABEL" \
-      '.result.tabs[] | select(.label == $tlabel) | .tab_id' | head -n 1)"
-  if [[ -z "$tab_id" ]]; then
-    tab_id="$(herdr tab list --workspace "$workspace_id" \
-      | jq -r '.result.tabs[0].tab_id // empty')"
+  tabs_json="$(herdr tab list --workspace "$workspace_id")"
+  tab_id="$(jq -r --arg tlabel "$TAB_LABEL" \
+    '.result.tabs[] | select(.label == $tlabel) | .tab_id' <<<"$tabs_json" | head -n 1)"
+  if [[ -n "$tab_id" ]]; then
+    tab_is_factory=1
+  else
+    # Fallback: the workspace's first tab — may be the user's own. Placement
+    # is conservative here (fill + split only, never rebuild).
+    tab_id="$(jq -r '.result.tabs[0].tab_id // empty' <<<"$tabs_json")"
   fi
 else
   new_workspace=1
@@ -193,46 +226,101 @@ else
 fi
 
 # ------------------------------------------------- pass 2: place & start ---
+rebuilt=0
+splits=0
+
 if [[ $new_workspace -eq 1 ]]; then
-  # Canonical layout: columns split right from the root pane; roles within a
-  # column stack downward.
-  col_container=()
-  col_container[0]="$root_pane"
-  for ((c = 1; c < column_count; c++)); do
-    ratio="$(jq -r ".layout.column_ratios[$((c - 1))] // empty" <<<"$CONFIG_JSON")"
-    col_container[$c]="$(hr::pane_split "${col_container[$((c - 1))]}" right "$ratio")"
-  done
-  for ((c = 0; c < column_count; c++)); do
-    prev=""
-    row=0
-    while read -r rid; do
-      if [[ $row -eq 0 ]]; then
-        pane="${col_container[$c]}"
-      else
-        pane="$(hr::pane_split "$prev" down)"
-      fi
-      idx="$(roster_idx "$rid")"
-      role_pane[$idx]="$pane"
-      prev="$pane"
-      row=$((row + 1))
-    done < <(jq -r ".layout.columns[$c][]" <<<"$CONFIG_JSON")
-  done
+  place_canonical_layout "$root_pane"
 else
-  # Reused workspace: fill free shell panes of the team tab, in roster order.
-  free=()
-  while read -r p; do [[ -n "$p" ]] && free+=("$p"); done \
-    < <(hr::free_panes "$workspace_id" "$TAB_LABEL")
-  free_idx=0
+  # Reused workspace: the full roster always gets a pane. Free shell panes of
+  # the team tab are filled first (roster order); a gap is closed by rebuilding
+  # the team tab — only when nothing live would be lost and the tab is
+  # provably the factory's — or by splitting new panes in (hybrid layout).
   if [[ ${#missing[@]} -gt 0 ]]; then
-    for rid in "${missing[@]}"; do
-      if [[ $free_idx -lt ${#free[@]} ]]; then
-        role_pane["$(roster_idx "$rid")"]="${free[$free_idx]}"
-        free_idx=$((free_idx + 1))
-      else
-        hr::warn "no free pane left for role '$rid' — skipped. Add panes manually
-(or run factory-down.sh and re-up for the canonical layout)."
+    free=()
+    while read -r p; do [[ -n "$p" ]] && free+=("$p"); done \
+      < <(hr::free_panes "$workspace_id" "$TAB_LABEL")
+    tab_panes_json="$(herdr pane list --workspace "$workspace_id")"
+    tab_pane_ids="$(jq -r --arg t "$tab_id" '.result.panes[] | select(.tab_id == $t) | .pane_id' <<<"$tab_panes_json")"
+
+    if [[ ${#missing[@]} -gt ${#free[@]} ]]; then
+      # --- gap exists: rebuild when safe, else split-to-fill ---
+      rebuild=1
+      # (a) no roster agent is live anywhere (pass 1 would have reused it)
+      for ((i = 0; i < ${#roster_ids[@]}; i++)); do
+        [[ "${role_live[$i]}" == "1" ]] && rebuild=0
+      done
+      # (b) the tab is the factory's: label match (tab_is_factory) or a pane
+      #     carrying a roster label (factory-up renames panes to role ids)
+      while read -r lbl; do
+        [[ -z "$lbl" ]] && continue
+        for rid in "${roster_ids[@]}"; do
+          [[ "$lbl" == "$rid" ]] && tab_is_factory=1
+        done
+      done < <(jq -r --arg t "$tab_id" '.result.panes[] | select(.tab_id == $t) | .label // empty' <<<"$tab_panes_json")
+      [[ $tab_is_factory -eq 0 ]] && rebuild=0
+      # (c) no live non-roster agent inside the tab — rebuilding closes it
+      live_agents_json="$(herdr agent list)"
+      while read -r aname apane; do
+        [[ -z "$aname" || -z "$apane" ]] && continue
+        in_tab=0
+        for tp in $tab_pane_ids; do [[ "$apane" == "$tp" ]] && in_tab=1; done
+        [[ $in_tab -eq 0 ]] && continue
+        is_roster=0
+        for rid in "${roster_ids[@]}"; do [[ "$aname" == "$rid" ]] && is_roster=1; done
+        if [[ $is_roster -eq 0 ]]; then
+          rebuild=0
+          hr::warn "live non-roster agent '$aname' sits in the team tab — rebuild refused (it would be closed)"
+        fi
+      done < <(jq -r '.result.agents[] | "\(.name) \(.pane_id)"' <<<"$live_agents_json")
+
+      if [[ $rebuild -eq 1 ]]; then
+        hr::info "team tab '$tab_id' cannot host the roster and nothing live is inside — rebuilding with the canonical layout"
+        herdr tab close "$tab_id" >/dev/null 2>&1 \
+          || hr::die "tab close failed for '$tab_id' — inspect: herdr tab list --workspace $workspace_id"
+        new_tab_json="$(herdr tab create --workspace "$workspace_id" --cwd "$PROJECT" --label "$TAB_LABEL" --no-focus)" \
+          || hr::die "tab create failed — inspect: herdr tab list --workspace $workspace_id"
+        tab_id="$(jq -r '.result.tab.tab_id' <<<"$new_tab_json")"
+        root_pane="$(jq -r '.result.root_pane.pane_id' <<<"$new_tab_json")"
+        [[ -n "$tab_id" && -n "$root_pane" ]] || hr::die "unexpected tab create shape: $new_tab_json"
+        for ((i = 0; i < ${#roster_ids[@]}; i++)); do role_pane[$i]=""; done
+        place_canonical_layout "$root_pane"
+        rebuilt=1
+      elif [[ $tab_is_factory -eq 0 ]]; then
+        hr::info "team tab is not provably the factory's (no '$TAB_LABEL' label, no roster-labeled pane) — split-to-fill instead of rebuilding"
       fi
-    done
+    fi
+
+    if [[ $rebuilt -eq 0 ]]; then
+      # Fill free shell panes of the team tab, in roster order.
+      free_idx=0
+      for rid in "${missing[@]}"; do
+        if [[ $free_idx -lt ${#free[@]} ]]; then
+          role_pane["$(roster_idx "$rid")"]="${free[$free_idx]}"
+          free_idx=$((free_idx + 1))
+        else
+          break
+        fi
+      done
+      # Split-to-fill: every remaining role gets a fresh pane, chained
+      # downward from the last placed pane (or the tab's first). Nothing
+      # existing is closed; the layout may deviate from the canonical columns.
+      prev=""
+      if [[ $free_idx -gt 0 ]]; then
+        prev="${free[$((free_idx - 1))]}"
+      else
+        prev="$(head -n 1 <<<"$tab_pane_ids")"
+      fi
+      for ((m = free_idx; m < ${#missing[@]}; m++)); do
+        pane="$(hr::pane_split "$prev" down)"
+        role_pane["$(roster_idx "${missing[$m]}")"]="$pane"
+        prev="$pane"
+        splits=$((splits + 1))
+      done
+      if [[ $splits -gt 0 ]]; then
+        hr::info "split $splits new pane(s) to place the full roster (hybrid layout — factory-down.sh + factory-up.sh for the canonical one)"
+      fi
+    fi
   fi
 fi
 
@@ -303,7 +391,15 @@ done
 # ------------------------------------------------------------- summary -----
 hr::info ""
 hr::info "Factory up: $started started, $reused reused, $skipped skipped."
-hr::notify "Factory ready: $LABEL" "$started started, $reused reused" done
+notify_body="$started started, $reused reused"
+if [[ $rebuilt -eq 1 ]]; then
+  hr::info "Team tab rebuilt — canonical layout restored."
+  notify_body="$notify_body, tab rebuilt"
+fi
+if [[ $splits -gt 0 ]]; then
+  notify_body="$notify_body, $splits pane(s) split to fill"
+fi
+hr::notify "Factory ready: $LABEL" "$notify_body" done
 
 hr::info ""
 hr::info "Next steps:"

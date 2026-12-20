@@ -95,6 +95,71 @@ if command -v python3 >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
   fi
 fi
 
+# ---- factory state (workspace hygiene) ----------------------------------------
+# Needs herdr + jq + a reachable server; self-skips otherwise (the checks
+# above already report what is missing — doctor stays dependency-free).
+fs_issues=0
+if command -v herdr >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 \
+  && herdr workspace list >/dev/null 2>&1 && [[ -f "$ROOT/factory.toml" ]]; then
+  # Crude roster extraction (doctor's style: sed, not the TOML parser).
+  roster_ids_f="$(sed -n 's/^id = "\([a-z0-9_-]\{1,32\}\)"$/\1/p' "$ROOT/factory.toml")"
+  roster_count="$(printf '%s\n' "$roster_ids_f" | grep -c . || true)"
+  agents_json="$(herdr agent list 2>/dev/null || echo '{"result":{"agents":[]}}')"
+  ws_json="$(herdr workspace list 2>/dev/null || echo '{"result":{"workspaces":[]}}')"
+
+  # Factory workspaces: hosts live agents carrying a $role token, or panes
+  # labeled with a roster role id (factory-up renames panes to role ids).
+  factory_ws="$(jq -r '.result.agents[] | select((.tokens.role // "") != "") | .workspace_id' <<<"$agents_json" | sort -u)"
+  while read -r wid _wlabel; do
+    [[ -z "$wid" ]] && continue
+    case " $factory_ws " in *" $wid "*) continue ;; esac
+    plbl="$(herdr pane list --workspace "$wid" 2>/dev/null \
+      | jq -r '.result.panes[]?.label // empty' || true)"
+    for rid in $roster_ids_f; do
+      if [[ -n "$plbl" ]] && grep -Fxq "$rid" <<<"$plbl"; then
+        factory_ws="$(printf '%s\n%s\n' "$factory_ws" "$wid" | grep -v '^$' | sort -u)"
+        break
+      fi
+    done
+  done < <(jq -r '.result.workspaces[] | "\(.workspace_id) \(.label)"' <<<"$ws_json")
+
+  # Per-workspace health: how much of the roster is live?
+  ids_json="$(printf '%s\n' "$roster_ids_f" | jq -R . | jq -sc .)"
+  for fws in $factory_ws; do
+    flabel="$(jq -r --arg w "$fws" '.result.workspaces[] | select(.workspace_id == $w) | .label' <<<"$ws_json")"
+    live_roster_n="$(jq -r --arg w "$fws" --argjson ids "$ids_json" \
+      '[.result.agents[] | select(.workspace_id == $w and (.name as $n | $ids | index($n)))] | length' <<<"$agents_json")"
+    if [[ "$live_roster_n" == "0" ]]; then
+      warn "factory workspace '$flabel' ($fws): team not live (0/$roster_count)" \
+        "restart residue or torn-down team — factory-up rebuilds the tab when it cannot host the roster, or factory-down.sh '$flabel' to clean up"
+      fs_issues=$((fs_issues + 1))
+    elif [[ "$live_roster_n" -lt "$roster_count" ]]; then
+      warn "factory workspace '$flabel' ($fws): team incomplete ($live_roster_n/$roster_count live)" \
+        "run factory-up — free panes fill first, gaps split or rebuild the tab"
+      fs_issues=$((fs_issues + 1))
+    fi
+  done
+
+  # Worktree remnants: herdr-managed worktree dirs without an open workspace.
+  if [[ -d "$HOME/.herdr/worktrees" ]]; then
+    open_wt="$(herdr worktree list 2>/dev/null \
+      | jq -r '.result.worktrees[]? | select(.open_workspace_id != null) | .path' || true)"
+    while read -r wt; do
+      [[ -z "$wt" ]] && continue
+      if [[ -z "$open_wt" ]] || ! grep -Fxq "$wt" <<<"$open_wt"; then
+        warn "worktree remnant: $wt" \
+          "no open workspace — herdr worktree remove it (or delete the dir once the branch is landed)"
+        fs_issues=$((fs_issues + 1))
+      fi
+    done < <(find "$HOME/.herdr/worktrees" -mindepth 2 -maxdepth 2 -type d 2>/dev/null)
+  fi
+
+  if [[ $fs_issues -eq 0 ]]; then
+    n_ws="$(printf '%s\n' $factory_ws | grep -c . || true)"
+    pass "factory state: $n_ws factory workspace(s), no remnants"
+  fi
+fi
+
 echo ""
 if [[ $fails -gt 0 ]]; then
   echo "doctor: $fails problem(s) to fix (${warns} warning(s))"

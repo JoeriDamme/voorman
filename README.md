@@ -203,9 +203,12 @@ scripts/factory-status.sh
 scripts/factory-down.sh my-project
 ```
 
-`factory-up.sh` is idempotent: re-running reuses live agents by name and
-places missing roles into free shell panes. For a pristine canonical layout,
-tear down and re-up.
+`factory-up.sh` is idempotent and never skips a role: re-running reuses live
+agents by name, and every missing role gets a pane. Free shell panes of the
+team tab are filled first; when the tab can't host the roster and nothing
+live would be lost (and the tab is provably the factory's — `team` label or
+roster-labeled panes), it is rebuilt with the canonical layout; otherwise new
+panes are split in (hybrid layout — tear down and re-up for pristine).
 
 Options: `--dry-run` (print the plan, change nothing, works offline),
 `--no-briefs` (start agents without their first prompt), `--label L`
@@ -244,7 +247,7 @@ herdr plugin install JoeriDamme/voorman
 | `factory-kickoff` | doctor + `factory-setup.sh` + `factory-up.sh` + `factory-kickoff.sh` | — |
 | `factory-status` | `factory-status.sh [label]` | — (works without a project) |
 | `factory-retro` | `factory-retro.sh <project> <slug>` | optional `retro-slug` (default: newest `.factory/` dir) |
-| `factory-doctor` | `factory-doctor.sh` | — (checks deps, server, skills, blueprint) |
+| `factory-doctor` | `factory-doctor.sh` | — (checks deps, server, skills, blueprint, factory state) |
 | `factory-setup` | `factory-setup.sh` | — (installs missing skills; hints for the rest) |
 
 **Project resolution.** Actions take no CLI arguments. The target project
@@ -356,8 +359,10 @@ else. See `retro/README.md` for the loop.
   their report files and git history — not pane renders. The orchestrator
   brief already treats a stale pane as a display failure, not an agent
   failure.
-- **A role is missing after re-up** — not enough free panes in the team tab;
-  the script warns which role was skipped.
+- **A role is missing after re-up** — should not happen: `factory-up` fills
+  free panes, rebuilds the team tab, or splits new panes until the full
+  roster has a pane, and fails loudly if a split itself fails. If you see
+  one anyway, it's a bug — send the output to `factory-retro.sh`.
 - **Skills not picked up** — verify they're installed where your agent
   looks: the global directory for your blueprint's agent kind
   (`factory-doctor` prints it — universal `~/.agents/skills/` for most
@@ -395,3 +400,8 @@ else. See `retro/README.md` for the loop.
       yes); `factory-kickoff` action + `prefix+g`, `kickoff` phase token,
       `.factory/kickoff-<date>.md` session record (live smoke-tested
       2026-12-20)
+- [x] Phase 8 — placement guarantee: `factory-up` never skips a role — free
+      panes fill first, degraded team tabs are rebuilt (tab replacement,
+      canonical layout, guarded by label + liveness), the rest split-to-fill;
+      `factory-doctor` grew a factory-state lens (incomplete teams, worktree
+      remnants) (live smoke-tested 2026-12-20)
