@@ -354,12 +354,20 @@ whole thing happen on GitHub — and join in: a human comment on a PR is review
 input like any other. `scripts/factory-gh.sh <project> [task-slug]` prints a
 task's issues and PRs with their states at a glance.
 
-**Enable it per project** (it is opt-in, and the default is off):
+**Enable it per project** (it is opt-in, and the default is off). A kickoff
+session asks for consent: when a GitHub `origin` is detected but no decision
+is recorded, the prompt tells the foreman *undecided* and it asks you in the
+grill — GitHub loop (issues + PRs), or local-only? Your answer is recorded in
+the session record and written to `.factory/github.toml`, so no later session
+asks again:
 
 ```toml
 # <project>/.factory/github.toml
 mode = on
 ```
+
+Writing the file by hand before the first session works the same — the grill
+question is the opt-in, not a second switch.
 
 GitHub mode then runs only when the project is a git repo with a GitHub
 `origin` remote and the `gh` CLI is installed and authenticated
@@ -374,7 +382,9 @@ beyond that scope becomes automatic.
 **How it works:**
 
 - The dispatch prompt states the effective mode (`GitHub mode: on owner/repo`);
-  the team follows it without re-guessing. `scripts/lib/github.sh` carries
+  the team follows it without re-guessing. A kickoff prompt may instead say
+  `undecided` (GitHub origin detected, no decision recorded) — the grill asks,
+  once per project. `scripts/lib/github.sh` carries
   the helpers (issue/PR create, verdict post/parse, bounded CI wait,
   merge-with-admin-fallback); the role briefs carry the loop.
 - Review verdicts are parseable blocks posted as PR comments — the

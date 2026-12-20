@@ -101,7 +101,19 @@ if [[ $DRY_RUN -eq 0 ]]; then
 fi
 
 # ---- dispatch prompt ---------------------------------------------------------
+# GitHub mode is stated when a decision exists (config, rules, or no remote —
+# the foreman follows it without re-guessing). When none is recorded but a
+# GitHub origin is there to work with, the mode is undecided and the session
+# asks the human (Kickoff mode, consent step): a silent local-only default is
+# how a team once shipped local while the human expected issues and PRs.
 GH_MODE_LINE="$(hr::gh_mode "$PROJECT")"
+GH_MODE="${GH_MODE_LINE%% *}"
+GH_REPO="$(hr::gh_repo "$PROJECT")"
+if [[ "$GH_MODE" == "off" && -z "$(hr::gh_wanted "$PROJECT")" && -n "$GH_REPO" ]]; then
+  GH_PROMPT_LINE="GitHub mode: undecided — origin points at GitHub ($GH_REPO), but no decision is recorded (.factory/github.toml is absent). Ask the human during the session (Kickoff mode, consent step — logistics, not direction): run the GitHub loop (issues + PRs on $GH_REPO), or local-only? Record the answer in the session record and write it to .factory/github.toml (mode = on|off) so no later session asks again. GitHub: dispatch the confirmed task under your brief's GitHub loop and start the listener (factory-listen.sh --launch) so issue comments reach you. Local-only: dispatch under the standard loop."
+else
+  GH_PROMPT_LINE="GitHub mode: $GH_MODE_LINE (a task confirmed by the session is dispatched under it)"
+fi
 
 prompt_file="$(mktemp)"
 trap 'rm -f "$prompt_file"' EXIT
@@ -110,7 +122,7 @@ Kickoff session dispatched via factory-kickoff.sh (factory blueprint version: $F
 
 Project: $PROJECT
 Factory scripts: $ROOT/scripts
-GitHub mode: $GH_MODE_LINE (a task confirmed by the session is dispatched under it)
+$GH_PROMPT_LINE
 
 No task is dispatched. Run your brief's Kickoff mode: recon the project first
 (git log, README, tests, TODOs, CI), then open the session with grounded

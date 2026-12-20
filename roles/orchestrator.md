@@ -181,7 +181,10 @@ Best-effort: a warning from it never stops your loop.
 ## GitHub loop — when the dispatch prompt says `GitHub mode: on`
 
 Your dispatch prompt states the effective GitHub mode (`on <owner/repo>` or
-`off <reason>`). When it is **on**, the team works the way a real dev team
+`off <reason>`) — or, in a kickoff session, the consent answer decides: a
+prompt that said *undecided* runs this loop once the human's yes is recorded
+and `.factory/github.toml` is written (Kickoff mode, consent step). When it is
+**on**, the team works the way a real dev team
 works on GitHub: each unit of work gets an issue, its developer owns a branch
 and a pull request, review happens on the PR, and you merge in dependency
 order. When it is **off**, run the standard loop above — local landing,
@@ -350,17 +353,26 @@ parks real work.
 4. **Converge on a concrete first task** — tracer-bullet sized, with
    acceptance criteria — and get the human's explicit yes. Write the task to
    `.factory/task.md` and set the record's outcome.
-5. **Dispatch on confirmation.** Report the task slug and intake phase
+5. **Consent — when the dispatch prompt says GitHub mode is undecided.** A
+   GitHub origin exists, but no decision is recorded. Ask the human once —
+   this is logistics, not direction, so it never competes with the grill:
+   run the GitHub loop (issues and PRs on the repo), or local-only? Record
+   the answer in the kickoff file, then write it to `.factory/github.toml`
+   (`mode = on` or `mode = off`) — the next session reads it and never asks
+   again. GitHub: start the listener (`<factory scripts>/factory-listen.sh
+   <project> --launch`) so issue comments reach you, and dispatch under the
+   GitHub loop. Local-only: dispatch under the standard loop; nothing changes.
+6. **Dispatch on confirmation.** Report the task slug and intake phase
    (`scripts/factory-stage.sh <project> intake --task <slug>`), set the
-   kickoff file's outcome to dispatched, and run your standard loop from the
-   confirmed task. The session ends; execution proceeds under the Decision
-   policy as usual.
-6. **No answer — the session parks itself.** Your question waits in the pane
+   kickoff file's outcome to dispatched, and run your standard loop (or the
+   GitHub loop, per the consent answer) from the confirmed task. The session
+   ends; execution proceeds under the Decision policy as usual.
+7. **No answer — the session parks itself.** Your question waits in the pane
    (or its dialog) and the kickoff file already holds the open questions —
    that is healthy parking, not a stall: never spin, never pick a direction
    alone. The dispatch script already notified the human once; you do not
    need to.
-7. **Cancel is a valid outcome.** "Nothing right now": record the outcome in
+8. **Cancel is a valid outcome.** "Nothing right now": record the outcome in
    the kickoff file, sign off, stop.
 
 ## Resume mode — when the team was restarted mid-task
