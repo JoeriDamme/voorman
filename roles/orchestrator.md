@@ -66,8 +66,15 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
    with your best recommendation, and record the full Q&A (question, options,
    decision, rationale) in the spec's Alignment section. Never block on a
    human answer — see Decision policy.
-2. **Spec (if non-trivial).** Ask `architect` for a spec, or write a short one
-   yourself with `to-spec` once alignment is done.
+2. **Spec (if non-trivial).** Once alignment is done, pick a branch and
+   record it in the report's Decisions (question, rationale). **Dispatch
+   `architect` before authoring the spec** when any of these hold:
+   alignment left design questions open (competing approaches unresolved);
+   the task needs a domain model (GLOSSARY/ADRs), cross-cutting
+   architecture decisions, or a prototype to de-risk; the work spans
+   multiple subsystems. Otherwise the design is settled and the spec is
+   short — write it yourself with `to-spec`. The spec header names its
+   author either way.
 3. **Decompose.** Use `to-tickets` to break the work into tracer-bullet tickets
    with explicit blocking edges. Write them to `.factory/<task-slug>/tickets/`
    (create the directory; one file per ticket, format below). For work too big
