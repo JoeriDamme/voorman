@@ -84,17 +84,30 @@ hr::pane_rename() {
 # Start a named agent in an existing shell pane.
 # Usage: hr::agent_start <name> <kind> <pane_id> [extra args...]
 hr::agent_start() {
-  local name="$1" kind="$2" pane="$3" err
+  local name="$1" kind="$2" pane="$3" err attempt
   shift 3
-  if [[ $# -gt 0 ]]; then
-    if err="$(herdr agent start "$name" --kind "$kind" --pane "$pane" --timeout 60000 -- "$@" 2>&1 >/dev/null)"; then
-      return 0
+  # A fresh workspace's root pane can report "not an available shell" for a
+  # few seconds while its shell initializes (seen live: factory-up via
+  # factory-resume right after workspace create). Retry on pane-busy only —
+  # bounded: 3 attempts.
+  for attempt in 1 2 3; do
+    if [[ $# -gt 0 ]]; then
+      if err="$(herdr agent start "$name" --kind "$kind" --pane "$pane" --timeout 60000 -- "$@" 2>&1 >/dev/null)"; then
+        return 0
+      fi
+    else
+      if err="$(herdr agent start "$name" --kind "$kind" --pane "$pane" --timeout 60000 2>&1 >/dev/null)"; then
+        return 0
+      fi
     fi
-  else
-    if err="$(herdr agent start "$name" --kind "$kind" --pane "$pane" --timeout 60000 2>&1 >/dev/null)"; then
-      return 0
-    fi
-  fi
+    case "$err" in
+      *pane_busy*|*"not an available shell"*)
+        [[ $attempt -lt 3 ]] || break
+        sleep 3 ;;
+      *)
+        break ;;
+    esac
+  done
   hr::warn "agent start failed for $name ($kind in $pane): $err"
   return 1
 }
