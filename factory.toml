@@ -34,9 +34,11 @@ agent_kind = "opencode"
 #   +--------------+  +--------------+    +--------------+
 #   | orchestrator |  | architect    |    | reviewer     |
 #   |              |  +--------------+    +--------------+
-#   |              |  | dev-1        |    | qa           |
+#   |              |  | dev-1        |    | reviewer-2   |
 #   |              |  +--------------+    +--------------+
-#   |              |  | dev-2        |    | docs         |
+#   |              |  | dev-2        |    | qa           |
+#   |              |  +--------------+    +--------------+
+#   |              |  |              |    | docs         |
 #   +--------------+  +--------------+    +--------------+
 #
 # Optional `column_ratios` (one entry per right-split, i.e. length <= columns-1)
@@ -47,7 +49,7 @@ agent_kind = "opencode"
 columns = [
   ["orchestrator"],
   ["architect", "dev-1", "dev-2"],
-  ["reviewer", "qa", "docs"],
+  ["reviewer", "reviewer-2", "qa", "docs"],
 ]
 # column_ratios = [0.34, 0.33]
 
@@ -94,6 +96,13 @@ skills = ["tdd", "diagnosing-bugs", "implement"]
 id = "reviewer"
 title = "Code Reviewer"
 brief = "roles/reviewer.md"
+stage = "review"
+skills = ["code-review", "pr"]
+
+[[roles]]
+id = "reviewer-2"
+title = "Code Reviewer (second)"
+brief = "roles/reviewer-2.md"
 stage = "review"
 skills = ["code-review", "pr"]
 

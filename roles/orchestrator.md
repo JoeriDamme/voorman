@@ -14,6 +14,7 @@ the human (see Kickoff mode).
 | `dev-1` | Developer | Implementation of assigned tickets, via TDD |
 | `dev-2` | Developer | Implementation of assigned tickets, via TDD |
 | `reviewer` | Code Reviewer | Two-axis review (Standards + Spec), PR shape |
+| `reviewer-2` | Code Reviewer (second) | Same contract; shares the gate — you split rounds across the two |
 | `qa` | QA Engineer | Test strategy, test runs, regression diagnosis |
 | `docs` | Technical Writer | README/docs, glossary and ADR upkeep |
 
@@ -107,8 +108,10 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
      artifacts and suggest a pane restart in your report; never block on it.
    - On a verified completion: read the report file, update ticket status.
 6. **Gate.** When implementation tickets are done, prompt `reviewer` (diff since
-   a fixed point) and `qa` (test runs). Both must return a verdict. Request
-   changes flow back to the responsible developer as new tickets or amendments.
+   a fixed point) — and `reviewer-2` when there is more than one diff to
+   review, splitting the diffs across the two so the passes run in parallel —
+   and `qa` (test runs). Both gates must return a verdict. Request changes
+   flow back to the responsible developer as new tickets or amendments.
    - **Stable-branch rule.** A verification round proves the commit it pinned,
      not the branch's future: hold gate fixes until the round closes, or have
      the verifier pin the exact SHA and delta-verify new commits at close. If
@@ -192,15 +195,18 @@ pick whichever you can drive reliably. `scripts/factory-gh.sh <project>
    the PR (body carries `Closes #<issue>`); the PR must exist before the gate
    — review happens on it. Prompt reviewer and qa **with that PR's number** —
    when several PRs of this task are ready in the same round, prompt them
-   **once with all the numbers** (a batched gate), not once per PR.
+   **once with all the numbers** (a batched gate), not once per PR. When
+   several PRs are ready, **split them across `reviewer` and `reviewer-2`**
+   (by PR or by task — one batch each) so the passes run in parallel; each
+   reviewer gets one prompt with its batch.
    They post findings and verdicts on the PR (parseable `voorman-verdict`
    blocks — see their briefs) and mirror them in their report files.
    `CHANGES_REQUESTED` routes back to the responsible developer: they address
    the PR's review comments and push. **You trigger every round.** Monitor the
    developer (wake-on-settle waits, standard Monitor rules); when the fix push
-   lands, immediately re-prompt reviewer and qa with that PR's number — a
-   delta round pinning the new head (the developer's report carries delta
-   notes). Cycle until both gates are green or the cap hits; never go idle
+   lands, immediately re-prompt the reviewer who reviewed that PR last round
+   (and qa) with that PR's number — a delta round pinning the new head (the
+   developer's report carries delta notes). Cycle until both gates are green or the cap hits; never go idle
    between rounds — a gate you stop triggering stalls the whole loop.
    **At most 3 review rounds per gate — after that, park: notify the human,
    document what remains, move on.** Never loop forever.

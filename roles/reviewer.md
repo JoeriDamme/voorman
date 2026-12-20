@@ -74,7 +74,10 @@ unit of work carries its own PR — review the PR the orchestrator sends you,
 one pinned baseline per PR. When the orchestrator gates several PRs of the
 same task in one round, review them as **one batch**: a single pass over the
 shared surface (spec, conventions, baselines), per-PR findings and verdicts,
-one report append — not N full passes.
+one report append — not N full passes. A second reviewer (`reviewer-2`)
+shares this gate — the orchestrator splits rounds across the two; review
+the batch it sends you and keep `role: reviewer` in verdict blocks (the
+`pr:` field attributes the verdict to its PR).
 
 1. **Review the PR's diff** as usual: `gh pr view <n>`, `gh pr diff <n>`;
    pin the baseline (the PR's base) like you pin it locally.

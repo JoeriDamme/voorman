@@ -385,6 +385,7 @@ for ((i = 0; i < ${#roster_ids[@]}; i++)); do
     {
       printf 'You are %s (%s) on the Herdr software factory team, working in %s.\n' \
         "$id" "$title" "$PROJECT"
+      printf 'Factory repo: %s — role briefs live in roles/ there.\n' "$ROOT"
       printf 'Factory blueprint version: %s — carry it in your report headers.\n' \
         "$FACTORY_VERSION"
       printf 'Adopt the following role brief. When you have read it, reply with a\n'

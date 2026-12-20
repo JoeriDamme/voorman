@@ -13,7 +13,7 @@ a foreman agent.
                         └──────┬───────────────────────┘
         herdr agent prompt/wait│read/send-keys
         ┌──────────┬───────────┼───────────┬─────────┬──────────┐
-   architect    dev-1       dev-2      reviewer     qa       docs
+   architect    dev-1       dev-2      reviewer  reviewer-2   qa       docs
 ```
 
 The foreman does not write code. It turns tasks into a ticket graph, delegates
@@ -175,7 +175,7 @@ Role → skill mapping (declared per role in `factory.toml`):
 | orchestrator | to-tickets, wayfinder, implement-spec, handoff, grilling |
 | architect | grill-with-docs, to-spec, codebase-design, domain-modeling, improve-codebase-architecture, prototype |
 | dev-1 / dev-2 | tdd, diagnosing-bugs, implement |
-| reviewer | code-review, pr |
+| reviewer / reviewer-2 | code-review, pr |
 | qa | tdd, diagnosing-bugs, wizard |
 | docs | writing-for-agents, grill-with-docs |
 
