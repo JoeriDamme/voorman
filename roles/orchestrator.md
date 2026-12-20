@@ -105,7 +105,16 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
      (Decision policy), hard-rule stops you park, document, and notify.
    - A pane that renders empty or stale is a *display* failure, not an agent
      failure — the session behind it may be healthy. Keep verifying through
-     artifacts and suggest a pane restart in your report; never block on it.
+     artifacts and never block on it. Check **geometry before wedged**:
+     `herdr pane layout --pane <id>` → the pane's rect. Under ~8 rows the
+     TUI starves — and Herdr's state detection reads terminal output, so a
+     cramped pane also freezes its status and looks exactly like a dead one.
+     Cramped is not dead: reclaim rows (`herdr pane resize --pane <id>
+     --direction up --amount <n>` takes them from the pane above) or give
+     the agent the full tab area (`herdr pane zoom <id>`; zoom again to
+     restore). Only a normally-sized pane that also fails a functional
+     probe (prompt it, watch for a reply) counts as wedged — then reroute
+     it to a stand-in (step 6's preserve rule applies).
    - On a verified completion: read the report file, update ticket status.
 6. **Gate.** When implementation tickets are done, prompt `reviewer` (diff since
    a fixed point) — and `reviewer-2` when there is more than one diff to

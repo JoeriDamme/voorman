@@ -151,6 +151,34 @@ if command -v herdr >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 \
         "run factory-up — free panes fill first, gaps split or rebuild the tab"
       fs_issues=$((fs_issues + 1))
     fi
+
+    # Geometry lens: a role pane under ~8 rows starves the TUI's output, and
+    # Herdr's state detection reads that output — a cramped pane looks just
+    # like a wedged one (the 2048-core run read cramped-for-dead and spent
+    # ~22 min on stand-ins). Also flags unlabeled panes in a fully-live team
+    # tab: test-split scars (Herdr has no pane-close; a human closes them).
+    probe_pane="$(jq -r --arg w "$fws" --argjson ids "$ids_json" \
+      '[.result.agents[] | select(.workspace_id == $w and (.name as $n | $ids | index($n)))][0].pane_id // empty' <<<"$agents_json")"
+    if [[ -n "$probe_pane" ]]; then
+      lay_json="$(herdr pane layout --pane "$probe_pane" 2>/dev/null || true)"
+      pane_lbl_f="$(herdr pane list --workspace "$fws" 2>/dev/null \
+        | jq -r '.result.panes[]? | "\(.pane_id) \(.label // "")"' || true)"
+      while read -r lpid lh; do
+        [[ -z "$lpid" ]] && continue
+        plbl="$(awk -v p="$lpid" '$1 == p {print substr($0, length($1) + 2)}' <<<"$pane_lbl_f" | head -1)"
+        if [[ -n "$plbl" ]] && printf '%s\n' $roster_ids_f | grep -Fxq "$plbl"; then
+          if (( lh < 8 )); then
+            warn "factory workspace '$flabel' ($fws): role pane '$plbl' ($lpid) is cramped (${lh} rows)" \
+              "under ~8 rows the TUI starves and state detection misreads it as wedged — reclaim rows (herdr pane resize --pane $lpid --direction up --amount N) or re-provision (factory-down.sh '$flabel' + factory-up.sh)"
+            fs_issues=$((fs_issues + 1))
+          fi
+        elif [[ -z "$plbl" && "$live_roster_n" == "$roster_count" ]]; then
+          warn "factory workspace '$flabel' ($fws): unlabeled pane $lpid in the team tab" \
+            "likely a test-split scar — close it in the Herdr UI (Herdr has no pane-close CLI)"
+          fs_issues=$((fs_issues + 1))
+        fi
+      done < <(jq -r '.result.layout.panes[]? | "\(.pane_id) \(.rect.height)"' <<<"$lay_json")
+    fi
   done
 
   # Worktree remnants: herdr-managed worktree dirs without an open workspace.

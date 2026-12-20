@@ -30,10 +30,16 @@ Your skills: `tdd`, `diagnosing-bugs`, `wizard`.
 2. **Run the suite.** Use the project's real commands. You own the full-suite
    run — the reviewer scopes its checks to the diff and does not re-run the
    suite; your results are the gate's test evidence. Long-running watchers and
-   suites belong in a sibling pane, not your agent pane:
-   `herdr pane split --current --direction down --no-focus` →
-   `herdr pane run <pane> "<test command>"` →
-   `herdr pane wait-output <pane> --regex "passed|failed" --timeout 300000`.
+   suites belong in a **dedicated tests tab**, not a split inside the team
+   tab: team-tab splits are permanent (Herdr has no pane-close) and each one
+   grinds the role panes down to a cramped few rows that read as wedged.
+   `herdr tab create --workspace <ws> --label tests` →
+   `herdr pane run <new pane> "<test command>"` →
+   `herdr pane wait-output <pane> --regex "passed|failed" --timeout 300000`
+   → `herdr tab close <tab_id>` when the gate ends. (`<ws>` is the prefix
+   before `:` in your own pane id, e.g. `w1R` for `w1R:p7`.) If your own
+   pane feels cramped, `herdr pane zoom <your pane>` gives you the full tab
+   area — zoom again to restore.
 3. **Probe beyond the suite.** For each acceptance criterion, try to violate
    it: wrong input, missing input, concurrent use, repeated use. File findings
    as tickets (via the orchestrator) when the suite doesn't cover them.

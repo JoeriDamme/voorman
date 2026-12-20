@@ -298,7 +298,10 @@ entry).
   which Matt Pocock skills the role uses).
 - `[layout] columns` — column order left→right; the first role of the first
   column gets the root pane; roles within a column stack downward. Optional
-  `column_ratios` sizes the right-splits.
+  `column_ratios` sizes the right-splits. Optional `row_weights` (role-id →
+  number, default 1) sizes the downward splits so final heights are
+  proportional to the weights — without it the stack halves at every step
+  (last role: 1/8 of the column) and a cramped pane reads as wedged.
 
 Role behavior lives in `roles/*.md` — edit briefs to change how a role works;
 no script changes needed.
@@ -570,3 +573,13 @@ else. See `retro/README.md` for the loop.
       can't detect comments (pull-request-only), so it polls, honestly.
       Launched by `factory-up` (a "listener" tab), restarted by
       `factory-resume`, `--no-listener` opts out
+- [x] Layout resilience (2048-core dogfood retro) — a downward pane split
+      halves the previous pane's space, so a plain stack grinds the last role
+      to ~1/8 of the column and a mid-run test split can wedge it to a couple
+      of rows (Herdr's state detection reads terminal output, so a starved
+      pane looks dead). `[layout.row_weights]` sizes the downward splits so
+      final heights are proportional to the weights; the orchestrator brief
+      checks pane geometry before declaring a wedge (resize/zoom, not
+      stand-in); role briefs route long test output to a dedicated tests tab
+      (closed after) instead of splitting the team tab; `factory-doctor`
+      warns on cramped role panes and unlabeled team-tab scars

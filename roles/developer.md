@@ -41,9 +41,13 @@ Your skills: `tdd`, `diagnosing-bugs`, `implement`.
    (`herdr worktree` workspace), work only inside it. Never touch another
    developer's checkout or branch.
 6. **Run the project's checks.** Tests, linters, type checks — whatever the repo
-   defines. Green locally before you report done. Plain commands can run in a
-   sibling pane (`herdr pane run` + `herdr pane wait-output`) if that keeps your
-   pane clean.
+   defines. Green locally before you report done. Long-output commands belong in
+   a **dedicated tests tab** (`herdr tab create --workspace <ws> --label tests`
+   → `herdr pane run` + `herdr pane wait-output` → `herdr tab close` when done)
+   rather than a split in your pane: team-tab splits are permanent (Herdr has no
+   pane-close) and grind the role panes down. If your own pane feels cramped,
+   `herdr pane zoom <your pane>` gives you the full tab area — zoom again to
+   restore. (`<ws>` is the prefix before `:` in your own pane id.)
 
 ## Commit discipline
 

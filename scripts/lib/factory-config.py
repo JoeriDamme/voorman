@@ -161,6 +161,16 @@ def main() -> None:
         if not isinstance(ratio, (int, float)) or not 0 < ratio < 1:
             die(f"layout.column_ratios[{index}] must be a number between 0 and 1")
 
+    row_weights = layout.get("row_weights", {})
+    if not isinstance(row_weights, dict):
+        die("layout.row_weights must be a table of role-id -> number")
+    for rid, weight in row_weights.items():
+        if rid not in seen_ids:
+            die(f"layout.row_weights references unknown role {rid!r}")
+        if isinstance(weight, bool) or not isinstance(weight, (int, float)) \
+                or not weight > 0:
+            die(f"layout.row_weights[{rid!r}] must be a number greater than 0")
+
     print(json.dumps({
         "factory": {
             "name": name,
@@ -173,6 +183,7 @@ def main() -> None:
         "layout": {
             "columns": normalised_columns,
             "column_ratios": [float(r) for r in ratios],
+            "row_weights": {rid: float(w) for rid, w in row_weights.items()},
         },
     }, indent=2))
 

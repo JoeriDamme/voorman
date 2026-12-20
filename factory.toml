@@ -53,6 +53,20 @@ columns = [
 ]
 # column_ratios = [0.34, 0.33]
 
+# row_weights: relative height of each role within its column (unlisted roles
+# default to 1). Rows stack via successive downward splits, and each split
+# takes the new pane out of the previous pane's space — a plain 0.5 halves
+# the stack, so the last role gets 1/8 of the column. factory-up derives
+# every ratio from these weights so final heights are proportional to them.
+# This matters: a cramped role pane (a couple of rows) starves the TUI, and
+# Herdr's state detection reads terminal output — a starved pane reads as
+# wedged. Give heavy roles room. (Default weights below: reviewer and qa get
+# extra headroom — qa runs long test output, reviewer reads diffs all day;
+# every role lands >= 10 rows on a 57-row tab.)
+[layout.row_weights]
+reviewer = 1.5
+qa = 2
+
 # ----------------------------------------------------------------------------
 # Roles
 #

@@ -162,20 +162,36 @@ roster_idx() { # $1 = role id -> prints roster index
 # roles within a column stack downward. Fills role_pane[] for every roster
 # role. Used for fresh workspaces and for rebuilding a degraded team tab.
 place_canonical_layout() { # $1 = root pane
-  local container=() c prev pane idx row rid ratio
+  local container=() c prev pane idx row rid ratio row_ratios
   container[0]="$1"
   for ((c = 1; c < column_count; c++)); do
     ratio="$(jq -r ".layout.column_ratios[$((c - 1))] // empty" <<<"$CONFIG_JSON")"
     container[$c]="$(hr::pane_split "${container[$((c - 1))]}" right "$ratio")"
   done
   for ((c = 0; c < column_count; c++)); do
+    # A downward split with ratio r gives the previous pane r of its space
+    # and the new pane the remainder (verified: pane resize reports the
+    # split's ratio as the previous pane's share). A plain 0.5 halves the
+    # stack: the last role ends up with 1/8 of the column, and one mid-run
+    # test split can grind it to a couple of rows — where the TUI (and
+    # Herdr's output-based state detection) reads as wedged. Derive each
+    # ratio from [layout.row_weights] so final heights are proportional to
+    # the weights:
+    #   r_k = w_{k-1} / sum(w_{k-1}..w_n)   (suffix-sum denominator)
+    row_ratios="$(jq -c --argjson c "$c" '
+      . as $cfg
+      | ($cfg.layout.columns[$c] | map($cfg.layout.row_weights[.] // 1)) as $w
+      | ($w | length) as $n
+      | [range(1; $n) as $k | $w[$k-1] / ($w[($k-1):] | add)]
+      ' <<<"$CONFIG_JSON")"
     prev=""
     row=0
     while read -r rid; do
       if [[ $row -eq 0 ]]; then
         pane="${container[$c]}"
       else
-        pane="$(hr::pane_split "$prev" down)"
+        ratio="$(jq -r ".[$((row - 1))]" <<<"$row_ratios")"
+        pane="$(hr::pane_split "$prev" down "$ratio")"
       fi
       idx="$(roster_idx "$rid")"
       role_pane[$idx]="$pane"
