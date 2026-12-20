@@ -329,6 +329,50 @@ parks real work.
 7. **Cancel is a valid outcome.** "Nothing right now": record the outcome in
    the kickoff file, sign off, stop.
 
+## Resume mode — when the team was restarted mid-task
+
+A resume prompt (from `factory-resume.sh`) means the team was killed
+mid-task — Herdr restart, sleep, crash — and has just been re-provisioned.
+The work exists. The direction was already given. Your job is to
+**reconstruct, reconcile, and continue**, not to start over.
+
+**The contract:** the task is already confirmed. Do not re-decompose, do not
+re-confirm direction, do not ask the human what to build. The Decision policy
+governs — you decide how to resume. The one failure mode is treating this as
+a new task.
+
+**Resume:**
+
+1. **Reconstruct before acting.** The dispatch prompt lists the in-flight
+   tickets as they stood at kill time — a hint, not the truth. Run
+   `factory-inbox.sh <project>` first (the human may have commented on issues
+   or PRs while you were down — see Presence), then `factory-gh.sh <project>
+   <slug>` for the task's issues/PRs/verdicts, `git log` on each unit branch,
+   and read the ticket files + reports under `.factory/<slug>/`.
+2. **Reconcile the graph with reality.** After a kill the ticket statuses can
+   lie in both directions: a ticket marked `working` may have merged (issue
+   closed, PR merged), one marked `ready` may already have an open PR in
+   review. For each in-flight ticket, determine the actual state from
+   artifacts (merged PR = done; open PR = its verdicts are the gate state; no
+   PR = genuinely in flight). Correct the ticket file to match reality.
+3. **Continue from the earliest unfinished step.** A review round that was in
+   flight is still owed — re-trigger the reviewer who ran that PR's last round
+   (delta round, pinned to the current head). A merge that was pending (both
+   gates green) completes. A developer mid-ticket gets re-dispatched with the
+   ticket and what the artifacts show. A fully-merged-but-unclosed task gets
+   its integration pass and close-out. Never redo work the artifacts prove is
+   done.
+4. **Several tasks in flight?** Resume the most recent one and report the
+   others to the human (notify) — never silently drop them.
+5. **Contradictory evidence — park, don't guess.** If artifacts contradict
+   each other enough that continuing would be a guess (a ticket says done but
+   no PR merged and no report exists), stop that thread: document what you
+   see, notify the human, and continue everything unambiguous. A resume that
+   guesses wrong is worse than one that asks.
+6. **Notify the human once** on resume (silent): "resumed task <slug> after a
+   restart; found X, continuing with Y." Then proceed under the Decision
+   policy.
+
 ## Decision policy — decide, document, notify
 
 The factory runs unattended as often as attended (nights, weekends). Default:

@@ -218,6 +218,33 @@ if [[ $# -gt 0 && -d "${1:-}" ]]; then
   else
     pass "github mode: $gh_line"
   fi
+
+  # Orphaned in-flight work: tickets not done, but no live team for the
+  # project's workspace — the restart-resilience gap (factory-resume.sh
+  # reconstructs and re-dispatches). Needs python3 + jq + herdr to resolve
+  # the label and the liveness; skipped silently when any is missing (doctor
+  # stays forgiving — this warns, it never fails the run).
+  if command -v python3 >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 \
+     && command -v herdr >/dev/null 2>&1 && herdr workspace list >/dev/null 2>&1; then
+    rlabel="$(python3 "$ROOT/scripts/lib/factory-config.py" --project "$1" 2>/dev/null \
+      | jq -r '.factory.workspace_label' 2>/dev/null || true)"
+    inflight_n="$( { grep -h '^status:' "$1"/.factory/*/tickets/*.md 2>/dev/null || true; } \
+      | awk '$2 != "done"' | wc -l | tr -d ' ')"
+    if [[ "$inflight_n" -gt 0 && -n "$rlabel" ]]; then
+      rws="$(herdr workspace list \
+        | jq -r --arg wlabel "$rlabel" '.result.workspaces[] | select(.label == $wlabel) | .workspace_id' \
+        | head -n 1)"
+      orch_live=0
+      if [[ -n "$rws" ]]; then
+        orch_live="$(herdr agent list \
+          | jq -r --arg ws "$rws" '[.result.agents[] | select(.workspace_id == $ws and .name == "orchestrator")] | length')"
+      fi
+      if [[ "$orch_live" == "0" ]]; then
+        warn "in-flight work, no live team ($rlabel): $inflight_n ticket(s) not done" \
+          "restart residue — scripts/factory-resume.sh $1 reconstructs and re-dispatches (or factory-up.sh to provision fresh)"
+      fi
+    fi
+  fi
 fi
 
 echo ""

@@ -246,6 +246,7 @@ herdr plugin install JoeriDamme/voorman
 | `factory-task` | `factory-task.sh <project> --task-file …` | task text: `.factory/task.md` in the project (preferred) or `task.md` in the config dir; optional `task-slug` |
 | `factory-kickoff` | doctor + `factory-setup.sh` + `factory-up.sh` + `factory-kickoff.sh` | — |
 | `factory-status` | `factory-status.sh [label]` | — (works without a project) |
+| `factory-resume` | `factory-resume.sh <project>` | — (resume after a restart; the script takes `--dry-run`) |
 | `factory-retro` | `factory-retro.sh <project> <slug>` | optional `retro-slug` (default: newest `.factory/` dir) |
 | `factory-doctor` | `factory-doctor.sh` | — (checks deps, server, skills, blueprint, factory state) |
 | `factory-setup` | `factory-setup.sh` | — (installs missing skills; hints for the rest) |
@@ -404,13 +405,38 @@ beyond that scope becomes automatic.
   issues); the orchestrator checks at task start, between rounds, and at
   kickoff. Factory posts carry an invisible `<!-- voorman:role -->` marker
   so the inbox can tell them from human input. A human comment is review
-  input — it never bypasses gates. Standing presence (a live listener) is
-  the deferred G3b, paired with restart resilience.
+  input — it never bypasses gates. Restart resilience (`factory-resume.sh`,
+  next section) covers the reboot gap; standing presence (a live listener)
+  is the deferred G3b.
 - All agents share your `gh` identity — a PR review from your own account
   can't carry GitHub's formal "Approved" badge, so the verdict block is the
   formal verdict. Merge retries with `--admin` when branch protection
   refuses; a second refusal parks and notifies you (a hard stop: a human
   merges).
+
+## Restart resilience
+
+The team lives in Herdr panes; a Herdr restart, sleep, or crash kills it
+mid-task — silently, with the work half-landed. The *work* survives a
+restart by design: `.factory/` artifacts are committed, GitHub carries
+issues/PRs/verdicts, and the inbox checkpoint only advances on read. What
+doesn't survive is the team — and with it the reflex to continue.
+
+`scripts/factory-resume.sh <project>` closes that gap. It detects in-flight
+tickets with no live team (orchestrator gone, or workspace closed), reports
+what it found, and re-provisions: `factory-up` brings the roster back and a
+Resume-mode prompt puts the foreman at the wheel with the in-flight state.
+The brief's contract is **reconstruct, reconcile, continue** — never
+re-decompose, never re-ask the direction. The ticket graph is a hint,
+artifacts are truth (a ticket marked `working` may have merged while the
+team was down), and the inbox replays whatever the human posted during the
+downtime. `--dry-run` prints the plan without touching anything, and
+`factory-doctor <project>` warns on the same gap ("in-flight work, no live
+team") so it's visible before you ask for it.
+
+This is also the prerequisite for standing presence: a listener that wakes
+the team on every human comment is only honest if a reboot can't quietly
+kill it. G3b (the listener itself, on `gh event listen`) waits on here.
 
 ## Self-improvement
 
@@ -525,3 +551,9 @@ else. See `retro/README.md` for the loop.
       marker; checkpoint `.factory/gh-inbox.json`; the orchestrator checks
       at task start, between rounds, and at kickoff. Standing presence
       (listener + restart resilience) is the deferred G3b
+- [x] Restart resilience — `scripts/factory-resume.sh`: detects in-flight
+      tickets with no live team, re-provisions, and dispatches a Resume-mode
+      prompt (reconstruct → reconcile the graph against artifacts → continue
+      the loop; never re-decompose, never re-ask); `factory-doctor
+      <project>` warns on the gap; the `factory-resume` plugin action wraps
+      it. G3b's standing presence waits on this

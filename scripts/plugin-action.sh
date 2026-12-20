@@ -21,7 +21,8 @@
 #              opens a kickoff session; the explicit kickoff action ignores
 #              this switch)
 #
-# Actions: start, up, down, task, kickoff, status, gh, retro, doctor, setup.
+# Actions: start, up, down, task, kickoff, status, gh, resume, retro, doctor,
+#   setup.
 #   factory-start chains doctor + setup + up + task (or kickoff when no task
 #   is found) — the quick start in one command; the others are the individual
 #   steps. factory-kickoff chains doctor + setup + up + kickoff — "I want to
@@ -40,7 +41,7 @@ if [[ $# -gt 0 ]]; then
 else
   ACTION="${HERDR_PLUGIN_ACTION_ID#factory-}"
 fi
-[[ -n "$ACTION" ]] || { echo "usage: plugin-action.sh <start|up|down|task|kickoff|status|gh|retro|doctor|setup>" >&2; exit 2; }
+[[ -n "$ACTION" ]] || { echo "usage: plugin-action.sh <start|up|down|task|kickoff|status|gh|resume|retro|doctor|setup>" >&2; exit 2; }
 
 CONFIG_DIR="${HERDR_PLUGIN_CONFIG_DIR:-$ROOT/.plugin-config}"
 
@@ -209,6 +210,10 @@ case "$ACTION" in
     require_project
     exec "$ROOT/scripts/factory-gh.sh" "$project"
     ;;
+  resume)
+    require_project
+    exec "$ROOT/scripts/factory-resume.sh" "$project"
+    ;;
   doctor)
     exec "$ROOT/scripts/factory-doctor.sh"
     ;;
@@ -229,7 +234,7 @@ case "$ACTION" in
     exec "$ROOT/scripts/factory-retro.sh" "$project" "$slug"
     ;;
   *)
-    echo "error: unknown action '$ACTION' (expected start|up|down|task|kickoff|status|gh|retro|doctor|setup)" >&2
+    echo "error: unknown action '$ACTION' (expected start|up|down|task|kickoff|status|gh|resume|retro|doctor|setup)" >&2
     exit 2
     ;;
 esac
