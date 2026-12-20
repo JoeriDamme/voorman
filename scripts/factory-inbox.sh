@@ -140,10 +140,16 @@ if [[ ! -s "$STATE" ]]; then
     while IFS=' ' read -r key ch id; do
       [[ -n "$key" ]] || continue
       UPDATES_JSON="$(jq --arg k "$key" --arg c "$ch" --argjson i "$id" \
-        '. + [[[$k, $c, $i]]]' <<<"$UPDATES_JSON")"
+        '. + [[$k, $c, $i]]' <<<"$UPDATES_JSON")"
     done <<<"$SEEN_UPDATES"
-    jq -n --arg since "$RUN_TS" --argjson upd "$UPDATES_JSON" \
-      '{ since: $since, seen: (reduce $upd[] as [$k, $c, $i] ({}; .[$k][$c] = $i)) }' > "$STATE"
+    if jq -n --arg since "$RUN_TS" --argjson upd "$UPDATES_JSON" \
+      '{ since: $since, seen: (reduce $upd[] as [$k, $c, $i] ({}; .[$k][$c] = $i)) }' > "$STATE.new"; then
+      mv "$STATE.new" "$STATE"
+    else
+      rm -f "$STATE.new"
+      printf 'error: could not write inbox state (%s)\n' "$STATE" >&2
+      exit 1
+    fi
   fi
   printf 'GitHub mode: on (%s)\n' "$REPO"
   printf 'Inbox baseline established — watching %s open issues, %s open PRs.\n' "$N_ISS" "$N_PRS"
@@ -178,12 +184,14 @@ while IFS=$'\t' read -r num title body; do
   the issue as a marked comment."
     fi
   fi
+  max_c=0
   while IFS= read -r line; do
     [[ -n "$line" ]] || continue
     id="$(jq -r '.id' <<<"$line")"
     created="$(jq -r '.created_at' <<<"$line")"
     user="$(jq -r '.user' <<<"$line")"
     cbody="$(jq -r '.body' <<<"$line")"
+    if (( id > max_c )); then max_c=$id; fi
     if (( id > seen_c )) && ! is_factory_body "$cbody"; then
       [[ "$found_items" -eq 1 ]] || {
         [[ "$known" == "true" ]] && ent="issue #$num — $title"
@@ -193,8 +201,8 @@ while IFS=$'\t' read -r num title body; do
 $(excerpt "$cbody")"
       ent="${ent:+$ent$'\n'}$item"
     fi
-    record_seen "$key" c "$id"
   done <<<"$(fetch_items "repos/$REPO/issues/$num/comments")"
+  record_seen "$key" c "$max_c"
   if [[ -n "$ent" ]]; then
     if [[ "$found_items" -eq 1 ]] && grep -q '\.factory/' <<<"$body"; then
       ent="$ent
@@ -226,12 +234,14 @@ while IFS=$'\t' read -r num branch body title; do
     ch="${ch_spec%%:*}"
     path="${ch_spec#*:}"
     seen_ch="$(seen_get "$key" "$ch")"
+    max_id=0
     while IFS= read -r line; do
       [[ -n "$line" ]] || continue
       id="$(jq -r '.id' <<<"$line")"
       created="$(jq -r '.created_at' <<<"$line")"
       user="$(jq -r '.user' <<<"$line")"
       rbody="$(jq -r '.body' <<<"$line")"
+      if (( id > max_id )); then max_id=$id; fi
       if (( id > seen_ch )) && ! is_factory_body "$rbody"; then
         kind="comment"
         [[ "$ch" == "rc" ]] && kind="line comment"
@@ -245,8 +255,8 @@ while IFS=$'\t' read -r num branch body title; do
 $(excerpt "$rbody")"
         ent="${ent:+$ent$'\n'}$item"
       fi
-      record_seen "$key" "$ch" "$id"
     done < <(fetch_items "$path")
+    record_seen "$key" "$ch" "$max_id"
   done
   if [[ -n "$ent" ]]; then
     if [[ "$found_items" -eq 1 ]]; then
@@ -271,14 +281,20 @@ if [[ "$PEEK" -eq 0 ]]; then
   while IFS=' ' read -r key ch id; do
     [[ -n "$key" ]] || continue
     UPDATES_JSON="$(jq --arg k "$key" --arg c "$ch" --argjson i "$id" \
-      '. + [[[$k, $c, $i]]]' <<<"$UPDATES_JSON")"
+      '. + [[$k, $c, $i]]' <<<"$UPDATES_JSON")"
   done <<<"$SEEN_UPDATES"
-  jq --arg since "$RUN_TS" --argjson upd "$UPDATES_JSON" '
+  if jq --arg since "$RUN_TS" --argjson upd "$UPDATES_JSON" '
     (.seen // {}) as $old
     | .seen = (reduce $upd[] as [$k, $c, $i]
         ($old; .[$k][$c] = ([ (.[$k][$c] // 0), $i ] | max)))
-    | .since = $since' "$STATE" > "$STATE.new" && mv "$STATE.new" "$STATE"
-  printf '\nCheckpoint advanced (%s). --peek re-reads without consuming.\n' "$RUN_TS"
+    | .since = $since' "$STATE" > "$STATE.new"; then
+    mv "$STATE.new" "$STATE"
+    printf '\nCheckpoint advanced (%s). --peek re-reads without consuming.\n' "$RUN_TS"
+  else
+    rm -f "$STATE.new"
+    printf '\nerror: checkpoint NOT advanced — state save failed\n' >&2
+    exit 1
+  fi
 else
   printf '\n(--peek: checkpoint NOT advanced.)\n'
 fi
