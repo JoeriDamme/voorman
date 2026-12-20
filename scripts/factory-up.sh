@@ -13,6 +13,7 @@
 #   --dry-run     Print the resolved plan; change nothing (works offline).
 #   --no-briefs   Start agents without sending their role brief.
 #   --label L     Override the workspace label from factory.toml.
+#   --no-listener Do not start the standing-presence listener (GitHub mode on).
 #   -h, --help    Show this help.
 #
 # Idempotent: re-running reuses live agents by name. The full roster always
@@ -34,6 +35,7 @@ source "$ROOT/scripts/lib/github.sh"
 DRY_RUN=0
 SEND_BRIEFS=1
 LABEL_OVERRIDE=""
+NO_LISTENER=0
 PROJECT=""
 
 usage() { sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
@@ -43,6 +45,7 @@ while [[ $# -gt 0 ]]; do
     --dry-run)   DRY_RUN=1 ;;
     --no-briefs) SEND_BRIEFS=0 ;;
     --label)     LABEL_OVERRIDE="${2:?--label requires a value}"; shift ;;
+    --no-listener) NO_LISTENER=1 ;;
     -h|--help)   usage; exit 0 ;;
     -*)          hr::die "unknown option: $1 (see --help)" ;;
     *)           PROJECT="$1" ;;
@@ -417,6 +420,15 @@ if [[ "$GH_MODE" == "on" ]]; then
   notify_body="$notify_body, github on"
 fi
 hr::notify "Factory ready: $LABEL" "$notify_body" done
+
+# ---- standing presence (G3b listener) ---------------------------------------
+# GitHub mode on: launch the resident watcher so the team reacts to human input
+# even between rounds / while idle. Idempotent — factory-listen.sh --launch
+# skips when it is already running. --no-listener opts out.
+if [[ "$GH_MODE" == "on" && $NO_LISTENER -eq 0 ]]; then
+  "$ROOT/scripts/factory-listen.sh" "$PROJECT" --launch --label "$LABEL" \
+    || hr::warn "the listener could not be started — see factory-listen.sh --help"
+fi
 
 hr::info ""
 hr::info "Next steps:"

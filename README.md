@@ -406,8 +406,14 @@ beyond that scope becomes automatic.
   kickoff. Factory posts carry an invisible `<!-- voorman:role -->` marker
   so the inbox can tell them from human input. A human comment is review
   input — it never bypasses gates. Restart resilience (`factory-resume.sh`,
-  next section) covers the reboot gap; standing presence (a live listener)
-  is the deferred G3b.
+  next section) covers the reboot gap.
+- **Presence (standing, G3b):** `factory-up` starts a resident watcher
+  (`scripts/factory-listen.sh`, in a "listener" tab) that polls the inbox and
+  wakes the orchestrator the moment human activity lands — between rounds,
+  even while idle. It is a cheap shell loop (no tokens spent) and wakes once
+  per new activity; `factory-resume` restarts it after a crash and
+  `factory-up --no-listener` opts out. `gh event listen` can't carry comments
+  (pull-request-only, no comment events), so the watcher polls — honestly.
 - All agents share your `gh` identity — a PR review from your own account
   can't carry GitHub's formal "Approved" badge, so the verdict block is the
   formal verdict. Merge retries with `--admin` when branch protection
@@ -436,7 +442,8 @@ team") so it's visible before you ask for it.
 
 This is also the prerequisite for standing presence: a listener that wakes
 the team on every human comment is only honest if a reboot can't quietly
-kill it. G3b (the listener itself, on `gh event listen`) waits on here.
+kill it. G3b's listener sits on top of it — `factory-resume` re-runs
+`factory-up`, which restarts the watcher (see the Presence bullet above).
 
 ## Self-improvement
 
@@ -550,10 +557,16 @@ else. See `retro/README.md` for the loop.
       issues); factory posts carry an invisible `<!-- voorman:role -->`
       marker; checkpoint `.factory/gh-inbox.json`; the orchestrator checks
       at task start, between rounds, and at kickoff. Standing presence
-      (listener + restart resilience) is the deferred G3b
+      shipped as G3b (the watcher bullet in the GitHub mode section)
 - [x] Restart resilience — `scripts/factory-resume.sh`: detects in-flight
       tickets with no live team, re-provisions, and dispatches a Resume-mode
       prompt (reconstruct → reconcile the graph against artifacts → continue
       the loop; never re-decompose, never re-ask); `factory-doctor
       <project>` warns on the gap; the `factory-resume` plugin action wraps
-      it. G3b's standing presence waits on this
+      it
+- [x] GitHub mode (G3b) — standing presence: `scripts/factory-listen.sh` is a
+      shell watcher that polls the inbox and wakes the orchestrator on human
+      activity — one wake per fingerprint, no tokens spent; `gh event listen`
+      can't detect comments (pull-request-only), so it polls, honestly.
+      Launched by `factory-up` (a "listener" tab), restarted by
+      `factory-resume`, `--no-listener` opts out

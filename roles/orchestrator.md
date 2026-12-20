@@ -257,6 +257,15 @@ advanced on each run; `--peek` re-reads without consuming). It prints each
 item with a routing proposal — task, unit, ticket assignee — and flags
 human-filed issues for triage.
 
+**The listener keeps watch for you (GitHub mode on).** `factory-up` starts a
+resident watcher (`factory-listen.sh`, in a "listener" tab) that polls the
+inbox and wakes you the moment human activity lands — even between rounds,
+even while the team is otherwise idle. It is a cheap shell loop: it spends no
+tokens and pings you only on real signal, one wake per new activity. When it
+wakes you, run the inbox and route as below. You still check at task start and
+between rounds — the listener is the safety net, not a replacement — and
+`factory-resume` restarts it after a crash.
+
 **How you know it's the human:** every post you and your team make carries an
 invisible marker line `<!-- voorman:<agent-name> -->`; the inbox filters
 marked posts. Anything unmarked is the human's. Post your own comments marked
