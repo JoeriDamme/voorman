@@ -72,13 +72,22 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
    alignment left design questions open (competing approaches unresolved);
    the task needs a domain model (GLOSSARY/ADRs), cross-cutting
    architecture decisions, or a prototype to de-risk; the work spans
-   multiple subsystems. Otherwise the design is settled and the spec is
-   short — write it yourself with `to-spec`. The spec header names its
-   author either way.
-3. **Decompose.** Use `to-tickets` to break the work into tracer-bullet tickets
-   with explicit blocking edges. Write them to `.factory/<task-slug>/tickets/`
-   (create the directory; one file per ticket, format below). For work too big
-   for one session, use `wayfinder` instead.
+   multiple subsystems. The dispatch prompt carries the alignment record
+   (kickoff file or alignment Q&A) and the task's path. The architect's
+   mandate is validation, not transcription: it challenges the aligned
+   direction against the repo's reality before writing. Its spec carries
+   the decomposition's design — modules, seams, dependencies — so step 3
+   is a mechanical pass over stated design. Otherwise the design is
+   settled and the spec is short: write it yourself with `to-spec`
+   (state modules/seams/dependencies there too). The spec header names
+   its author either way.
+3. **Decompose.** Use `to-tickets` to split the spec's modules/seams into
+   tracer-bullet tickets with explicit blocking edges — units follow the
+   stated design; dispatch logistics (who runs what in parallel,
+   worktrees) stay yours. Write them to
+   `.factory/<task-slug>/tickets/` (create the directory; one file per
+   ticket, format below). For work too big for one session, use
+   `wayfinder` instead.
 4. **Dispatch.** Assign tickets to `dev-1`/`dev-2`. Sequential tickets go to one
    developer; independent tickets may run in parallel — one worktree per
    developer. Prompt each developer with: the ticket file path, the spec path,
