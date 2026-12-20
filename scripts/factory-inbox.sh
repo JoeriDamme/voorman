@@ -72,10 +72,20 @@ RUN_TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 # accepted.)
 is_factory_body() { grep -qE '<!-- voorman:|voorman-verdict' <<<"$1"; }
 
+# Routable = carries content a human meant to be read. An empty or
+# whitespace-only body carries nothing to route, and GitHub emits these as
+# byproducts — a review submitted with inline comments and no summary body —
+# which the marker filter alone would read as human input (the ghost that
+# woke the listener during the 2048-core dogfood run). The real content of
+# such a review lives in its line comments, checked on their own channel.
+# (Reviews also carry `submitted_at`, not `created_at` — fetch_items falls
+# back to it so review items show a real timestamp instead of "null".)
+is_routable_body() { [[ -n "${1//[[:space:]]/}" ]] && ! is_factory_body "$1"; }
+
 # One API channel as JSONL: {id, created_at, user, body} per line.
 fetch_items() {
   gh api "$1" 2>/dev/null \
-    | jq -c '.[] | {id: .id, created_at: .created_at, user: (.user.login // "?"), body: (.body // "")}' \
+    | jq -c '.[] | {id: .id, created_at: (.created_at // .submitted_at // ""), user: (.user.login // "?"), body: (.body // "")}' \
     || true
 }
 
@@ -192,7 +202,7 @@ while IFS=$'\t' read -r num title body; do
     user="$(jq -r '.user' <<<"$line")"
     cbody="$(jq -r '.body' <<<"$line")"
     if (( id > max_c )); then max_c=$id; fi
-    if (( id > seen_c )) && ! is_factory_body "$cbody"; then
+    if (( id > seen_c )) && is_routable_body "$cbody"; then
       [[ "$found_items" -eq 1 ]] || {
         [[ "$known" == "true" ]] && ent="issue #$num — $title"
         found_items=1
@@ -242,7 +252,7 @@ while IFS=$'\t' read -r num branch body title; do
       user="$(jq -r '.user' <<<"$line")"
       rbody="$(jq -r '.body' <<<"$line")"
       if (( id > max_id )); then max_id=$id; fi
-      if (( id > seen_ch )) && ! is_factory_body "$rbody"; then
+      if (( id > seen_ch )) && is_routable_body "$rbody"; then
         kind="comment"
         [[ "$ch" == "rc" ]] && kind="line comment"
         [[ "$ch" == "rv" ]] && kind="review"
