@@ -337,13 +337,18 @@ no script changes needed.
 ## GitHub mode
 
 By default the factory lands work locally and never touches a remote. GitHub
-mode flips that: the team behaves like a real dev team on GitHub — the
-orchestrator creates an **issue** for the task, developers work branches and
-open a **pull request**, the reviewer posts review comments and a verdict on
-the PR, developers fix and push until it's approved, QA verifies on the PR,
-and the orchestrator **merges** when both gates are green and CI passes. The
-issue closes itself on merge. You can watch the whole thing happen on GitHub
-— and join in: a human comment on the PR is review input like any other.
+mode flips that: the team behaves like a real dev team on GitHub. The
+orchestrator decomposes the task into **units of work**, creates an **issue**
+per unit, and each developer owns a branch and opens a **pull request** for
+their unit; the reviewer posts review comments and a verdict on the PR, the
+developer fixes and pushes until it's approved, QA verifies on the PR, and
+the orchestrator **merges in dependency order** once both gates are green and
+CI passes. Each issue closes itself on merge, and after the last merge QA runs
+an **integration pass** on `main` — the combined result, not just the parts. A
+task that yields one unit simply runs the single-issue flow. You can watch the
+whole thing happen on GitHub — and join in: a human comment on a PR is review
+input like any other. `scripts/factory-gh.sh <project> [task-slug]` prints a
+task's issues and PRs with their states at a glance.
 
 **Enable it per project** (it is opt-in, and the default is off):
 
@@ -385,6 +390,14 @@ beyond that scope becomes automatic.
 - The review loop is bounded: at most 3 rounds per gate, then the factory
   parks and notifies you. CI is a gate too — a bounded wait before merge;
   red CI sends one more round to the developer.
+- **Decomposition:** a task splits into PR-worthy units (usually one ticket
+  each, trivial ones batched); each unit gets an issue, a `factory/<task-slug>/u<n>`
+  branch, and its own PR. The orchestrator merges one PR at a time in blocking
+  order; a PR whose base moved is caught up by **merging `main` in — never
+  rebasing** (force-push is a human hard stop). After the last merge, QA's
+  integration pass verifies the suite on `main`. The local ticket graph stays
+  the internal truth; issues are the human-facing projection (created once,
+  auto-closed on merge — no ongoing status sync).
 - All agents share your `gh` identity — a PR review from your own account
   can't carry GitHub's formal "Approved" badge, so the verdict block is the
   formal verdict. Merge retries with `--admin` when branch protection
@@ -480,3 +493,10 @@ else. See `retro/README.md` for the loop.
       (`.factory/github.toml`), auto-downgrades to local-only when a GitHub
       remote or `gh` auth is missing, refuses against push-forbidding rules;
       `scripts/lib/github.sh` carries detection + helpers
+- [x] Phase 10 — GitHub mode (G2): decomposition — a task splits into
+      PR-worthy units, each with an issue, a `factory/<task-slug>/u<n>`
+      branch, and its own PR; the reviewer gates per PR, the orchestrator
+      merges in dependency order (a moved base is caught up by merging
+      `main` — never rebasing), and QA runs an integration pass on `main`
+      after the last merge; `scripts/factory-gh.sh` + the `factory-gh` action
+      show a task's issues, PRs, and verdicts at a glance

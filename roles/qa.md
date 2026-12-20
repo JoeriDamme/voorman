@@ -73,6 +73,14 @@ verification discipline is unchanged; the medium is the PR:
    FAIL). Head sha: `gh pr view <n> --json headRefOid -q .headRefOid`.
 5. **Your report file stays the full narrative** — test plan, commands,
    results, findings, reproductions.
+6. **Integration pass — after the last PR merges.** Per-PR rounds verify the
+   parts; the combined result is what ships. When the orchestrator says the
+   final PR is merged, run the full suite on `main` (fetch and check out main,
+   or run in a clean clone) and report the integrated result in your report
+   file and to the orchestrator. Green → the task may close. Red → that is a
+   regression the per-PR rounds missed: file it (via the orchestrator) as a
+   fix unit with a minimal reproduction — never let a red integration close
+   out as if it were green.
 
 ## Outputs
 

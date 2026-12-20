@@ -97,15 +97,14 @@ saying why the change exists.
 
 ## GitHub mode — when your dispatch prompt says `GitHub mode: on`
 
-The work lands through a pull request instead of a local merge. What changes
-for you:
+The work lands through pull requests instead of a local merge — **one PR per
+unit of work**. What changes for you:
 
-- **Your branch is real — push it.** When your ticket work is green, push
-  your branch (`git push -u origin <branch>`; the orchestrator's worktrees
-  carry `factory/<task-slug>…` branches). The orchestrator (or you, if they
-  hand you the PR) opens the pull request.
-- **The PR carries the issue.** The orchestrator gives you the issue number;
-  the PR body says `Closes #<issue>` so the issue closes on merge.
+- **You own your unit's branch and PR.** The orchestrator gives you the
+  ticket, the **issue number**, and the **branch name**
+  `factory/<task-slug>/u<n>`. Work in that worktree/branch; when the ticket
+  is green, push it (`git push -u origin factory/<task-slug>/u<n>`) and open
+  the PR — the body says `Closes #<issue>` so the issue closes on merge.
 - **Review comments arrive on the PR.** The reviewer posts findings there.
   Read them (`gh pr view <n> --comments` for the discussion,
   `gh api repos/<owner>/<repo>/pulls/<n>/comments` for line comments),
@@ -113,10 +112,16 @@ for you:
   thread when done. Repeat until the reviewer's verdict is `APPROVE` —
   the orchestrator caps the rounds; if you and the reviewer are going in
   circles, say so in your report instead of grinding.
+- **Catch up by merging `main` — never rebase.** When an earlier unit's PR
+  merges and your PR's base moves, the orchestrator tells you to sync: merge
+  current `main` into your branch (`git merge origin/main`) and push. **Never
+  rebase or force-push** — that rewrites history, and that is a human hard
+  stop, not yours. Resolve conflicts (you know the code); a non-trivial delta
+  brings a re-verification round.
 - **Verdicts are parseable blocks.** The formal verdict is a fenced
   `voorman-verdict v1` block on the PR; your report file stays the narrative.
-- **You never merge.** The orchestrator merges the PR when reviewer + QA
-  approve and CI is green. The hard rules below still hold.
+- **You never merge.** The orchestrator merges PRs in dependency order. The
+  hard rules below still hold.
 
 ## Outputs
 

@@ -55,7 +55,9 @@ Your skills: `code-review`, `pr`.
 ## GitHub mode — when the dispatch prompt says `GitHub mode: on`
 
 You review on the pull request, where the human can watch the exchange. The
-two-axis review is unchanged; the medium is the PR:
+two-axis review is unchanged; the medium is the PR. In decomposition each
+unit of work carries its own PR — review the PR the orchestrator sends you,
+one pinned baseline per PR.
 
 1. **Review the PR's diff** as usual: `gh pr view <n>`, `gh pr diff <n>`;
    pin the baseline (the PR's base) like you pin it locally.

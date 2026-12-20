@@ -144,9 +144,11 @@ Best-effort: a warning from it never stops your loop.
 
 Your dispatch prompt states the effective GitHub mode (`on <owner/repo>` or
 `off <reason>`). When it is **on**, the team works the way a real dev team
-works on GitHub: the task gets an issue, the work lands through a pull
-request, review happens on the PR, and you merge. When it is **off**, run the
-standard loop above — local landing, nothing changes.
+works on GitHub: each unit of work gets an issue, its developer owns a branch
+and a pull request, review happens on the PR, and you merge in dependency
+order. When it is **off**, run the standard loop above — local landing,
+nothing changes. A task may yield one unit (then this is the single-PR flow)
+or several; decompose first, then map units to issues.
 
 **Helpers.** The factory scripts library (path in your dispatch prompt:
 `Factory scripts:`) has best-effort GitHub wrappers — source
@@ -154,40 +156,62 @@ standard loop above — local landing, nothing changes.
 `hr::gh_pr_create`, `hr::gh_comment_post`, `hr::gh_status_post`,
 `hr::gh_checks_wait`, `hr::gh_merge`, and `hr::gh_verdict_block`. They never
 exit your shell (failure = stderr message + return 1). Raw `gh` works too —
-pick whichever you can drive reliably.
+pick whichever you can drive reliably. `scripts/factory-gh.sh <project>
+[task-slug]` prints a task's issues and PRs with their states at a glance.
 
 **The loop:**
 
-1. **Issue first.** Create the task's issue on `<owner/repo>`: title = task
-   title; body = summary + acceptance criteria + a footer linking
-   `.factory/<task-slug>/`. Record the issue number — tickets and the PR
-   reference it. The local ticket graph stays yours (it is the factory's
-   internal truth); the issue is the task's human-facing face.
-2. **Dispatch as usual** — tickets, developers, worktrees. Tell each developer
-   the issue number; their branches get pushed when their work is done.
-3. **PR before the gate.** When implementation is done, integrate the
-   developer branches into the integration branch (`factory/<task-slug>`),
-   push it, and open the PR — the body carries `Closes #<issue>` so the issue
-   closes itself on merge. With a single developer, hand them the PR instead.
-   The PR must exist before the gate: review happens on it.
-4. **Gate on the PR.** Prompt reviewer and qa with the PR number. They post
-   findings and verdicts on the PR (parseable `voorman-verdict` blocks — see
-   their briefs) and mirror them in their report files. `CHANGES_REQUESTED`
-   routes back to the responsible developer: they address the PR's review
-   comments and push. **At most 3 review rounds per gate — after that, park:
-   notify the human, document what remains, move on.** Never loop forever.
-5. **CI is a gate too.** Before merging, bounded-wait the PR's checks
+1. **Decompose, then map units to issues.** Break the work into tickets as
+   usual. Group them into **PR-worthy units** — usually one ticket per unit,
+   but trivial tickets may be batched. Each unit becomes one GitHub issue on
+   `<owner/repo>`: title = the unit's title; body = summary + acceptance
+   criteria + a `Blocked by: #<n>` line per blocking unit + a footer linking
+   `.factory/<task-slug>/`. Write the issue number back into the ticket
+   (`issue: #N`). The local ticket graph stays your internal truth; issues are
+   the human-facing face, one per unit.
+2. **Dispatch per unit.** Assign each unit to a developer with: the ticket,
+   the **issue number**, the **branch name** `factory/<task-slug>/u<n>`
+   (n = the unit's index; one worktree and branch per unit), and the
+   instruction to open the PR with `Closes #<issue>` when green. Independent
+   units run in parallel — one developer per unit; keep concurrent developers
+   at or below the number of ready, unblocked units.
+3. **Gate per PR.** When a unit's implementation is done its developer opens
+   the PR (body carries `Closes #<issue>`); the PR must exist before the gate
+   — review happens on it. Prompt reviewer and qa **with that PR's number**.
+   They post findings and verdicts on the PR (parseable `voorman-verdict`
+   blocks — see their briefs) and mirror them in their report files.
+   `CHANGES_REQUESTED` routes back to the responsible developer: they address
+   the PR's review comments and push. **At most 3 review rounds per gate —
+   after that, park: notify the human, document what remains, move on.** Never
+   loop forever.
+4. **Merge in dependency order.** A unit's PR is mergeable when all its
+   blocking units are merged, reviewer is `APPROVE`, qa is
+   `PASS`/`PASS_WITH_FINDINGS`, CI is `pass`/`none`, and the local gates are
+   green. Merge mergeable PRs one at a time, respecting the blocking order.
+   Before merging a PR whose base has moved (an earlier merge advanced
+   `main`), have the responsible developer **merge current `main` into their
+   branch — never rebase** (force-push rewrites history and is a human hard
+   stop); they resolve conflicts and, if the delta is non-trivial, expect a
+   re-verification round. Merge with `hr::gh_merge` (plain first, `--admin`
+   when branch protection refuses; a second refusal is a hard stop — park,
+   document, notify; a human merges). Merge strategy is yours (Decision
+   policy). Each issue closes automatically via its `Closes #<issue>`.
+5. **CI is a gate too.** Before each merge, bounded-wait that PR's checks
    (`hr::gh_checks_wait` or `gh pr view <n> --json statusCheckRollup`):
    `fail` → one more round to the developer (same 3-round cap); `pass` or
    `none` (no checks configured) → proceed.
-6. **Merge on approval.** Reviewer `APPROVE` + QA `PASS`/`PASS_WITH_FINDINGS`
-   + green local gates + CI `pass`/`none` → merge the PR (`hr::gh_merge` or
-   `gh pr merge`): plain merge first, `--admin` when branch protection
-   refuses, and a second refusal is a hard stop — park, document, notify; a
-   human merges. Merge strategy is yours (Decision policy). The issue closes
-   automatically via `Closes #<issue>`. Then clean up worktrees and branches
-   per the standard close-out; your closeout report carries the issue and PR
-   numbers.
+6. **Integration pass.** After the last PR merges, verify the combined result,
+   not just the parts: run the full suite on `main`. Green → close out. Red →
+   that is a regression the per-PR rounds missed: route it back as a fix unit
+   before closing.
+7. **Close out.** Update all ticket statuses; write a summary to
+   `.factory/<task-slug>/reports/orchestrator.md` including a **Decisions**
+   section. Your closeout report carries **every issue number, every PR
+   number, and the merge commits**. Commit the `.factory/` artifacts per the
+   standard close-out and clean up worktrees and branches. Notify the human
+   (silent `herdr notification show "..."`) and tell them where to look. If a
+   gate is red or a hard rule stops you, leave the work ready, document
+   exactly what remains, and notify instead.
 
 ## Kickoff mode — when no task is dispatched
 
