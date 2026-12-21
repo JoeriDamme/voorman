@@ -179,6 +179,10 @@ the work exists and the direction was already given. Run your brief's Resume
 mode: reconstruct, reconcile, and continue. Do not re-decompose, do not
 re-confirm direction, do not restart from scratch.
 
+Scope: this project only ($PROJECT). Tickets, PRs, or signals belonging to
+another project are misrouted — report them to the human, never continue
+them from this team.
+
 In-flight state (from .factory/ at dispatch time):
 $TICKET_SUMMARY
 1. Reconstruct before acting — the ticket graph is a hint, artifacts are
@@ -194,7 +198,16 @@ $TICKET_SUMMARY
    a guess, park: document, notify the human, stop.
 EOF
 
-if ! hr::agent_prompt_file orchestrator "$prompt_file"; then
+# Dispatch through the workspace-scoped pane id — never a bare name lookup:
+# Herdr agent names are per-server, and a name can resolve to another
+# factory's team (how one project's work once leaked into another's panes).
+ws_id="$(hr::workspace_find "$LABEL")"
+orch_pane=""
+[[ -n "$ws_id" ]] && orch_pane="$(hr::agent_pane_in "$ws_id" orchestrator)"
+[[ -n "$orch_pane" ]] \
+  || hr::die "orchestrator is not live after re-provision — inspect: herdr agent attach orchestrator"
+
+if ! hr::agent_prompt_file "$orch_pane" "$prompt_file"; then
   hr::die "failed to dispatch the resume prompt — inspect: herdr agent attach orchestrator"
 fi
 

@@ -130,31 +130,42 @@ def main() -> None:
 
     # --- [layout] -----------------------------------------------------------
     layout = data.get("layout", {})
+    mode = layout.get("mode", "columns")
+    if mode not in ("columns", "tabs"):
+        die(f"layout.mode {mode!r} invalid — must be 'columns' or 'tabs'")
     columns = layout.get("columns")
-    if not isinstance(columns, list) or not columns:
-        die("layout.columns must be a non-empty list of role-id lists")
+    if columns is None and mode == "columns":
+        die("layout.columns is required when layout.mode is 'columns' "
+            "(or omit layout.mode entirely for the default)")
+    if columns is not None:
+        if not isinstance(columns, list) or not columns:
+            die("layout.columns must be a non-empty list of role-id lists")
 
-    normalised_columns: list[list[str]] = []
-    placed: set[str] = set()
-    for index, column in enumerate(columns):
-        if not isinstance(column, list) or not column:
-            die(f"layout.columns[{index}] must be a non-empty list")
-        for role_id in column:
-            if role_id not in seen_ids:
-                die(f"layout.columns[{index}] references unknown role {role_id!r}")
-            if role_id in placed:
-                die(f"layout places role {role_id!r} more than once")
-            placed.add(role_id)
-        normalised_columns.append(list(column))
+        normalised_columns: list[list[str]] = []
+        placed: set[str] = set()
+        for index, column in enumerate(columns):
+            if not isinstance(column, list) or not column:
+                die(f"layout.columns[{index}] must be a non-empty list")
+            for role_id in column:
+                if role_id not in seen_ids:
+                    die(f"layout.columns[{index}] references unknown role {role_id!r}")
+                if role_id in placed:
+                    die(f"layout places role {role_id!r} more than once")
+                placed.add(role_id)
+            normalised_columns.append(list(column))
 
-    unplaced = seen_ids - placed
-    if unplaced:
-        die(f"roles not placed in layout.columns: {sorted(unplaced)}")
+        unplaced = seen_ids - placed
+        if unplaced:
+            die(f"roles not placed in layout.columns: {sorted(unplaced)}")
+    else:
+        # tabs mode without columns: the roster declaration order defines the
+        # tab order (first role gets the team tab).
+        normalised_columns = [[r["id"]] for r in roles]
 
     ratios = layout.get("column_ratios", [])
     if not isinstance(ratios, list):
         die("layout.column_ratios must be a list of numbers")
-    if len(ratios) > len(columns) - 1:
+    if len(ratios) > len(normalised_columns) - 1:
         die("layout.column_ratios has more entries than right-splits "
             "(len(columns) - 1)")
     for index, ratio in enumerate(ratios):
@@ -181,6 +192,7 @@ def main() -> None:
         "project": str(project),
         "roles": roles,
         "layout": {
+            "mode": mode,
             "columns": normalised_columns,
             "column_ratios": [float(r) for r in ratios],
             "row_weights": {rid: float(w) for rid, w in row_weights.items()},

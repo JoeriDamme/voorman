@@ -26,9 +26,18 @@ agent_kind = "opencode"
 # ----------------------------------------------------------------------------
 # Layout
 #
-# Columns are split RIGHT from the root pane, in order. The first role of the
-# first column gets the workspace's root pane. Roles within a column stack
-# DOWNWARD, top to bottom.
+# `mode` picks how the roster maps onto Herdr's topology:
+#
+#   "tabs"    (default) the team tab hosts the orchestrator ALONE — the pane
+#             you watch — and every other role gets a tab of its own, labeled
+#             with the role id. The tab bar is the roster overview; agents are
+#             addressable by name/pane regardless of which tab hosts them, so
+#             delegation is unaffected. A cramped 8-pane grid that reads as
+#             chaos becomes one calm control room + labeled background tabs.
+#
+#   "columns" the classic grid: columns split RIGHT from the root pane, in
+#             order. The first role of the first column gets the workspace's
+#             root pane. Roles within a column stack DOWNWARD, top to bottom.
 #
 #   column 0 (root)   column 1            column 2
 #   +--------------+  +--------------+    +--------------+
@@ -41,11 +50,18 @@ agent_kind = "opencode"
 #   |              |  |              |    | docs         |
 #   +--------------+  +--------------+    +--------------+
 #
-# Optional `column_ratios` (one entry per right-split, i.e. length <= columns-1)
-# controls how much space each new column gets. Leave it unset for equal splits;
-# you can always drag split borders in the Herdr UI afterwards.
+# `columns` orders the roster in both modes: in tabs mode the first column's
+# first role owns the team tab and the remaining roles get tabs in column
+# order (it may be omitted in tabs mode — the roster declaration order is
+# then the tab order).
+#
+# Optional `column_ratios` (one entry per right-split, i.e. length <= columns-1,
+# columns mode only) controls how much space each new column gets. Leave it
+# unset for equal splits; you can always drag split borders in the Herdr UI
+# afterwards.
 # ----------------------------------------------------------------------------
 [layout]
+mode = "tabs"
 columns = [
   ["orchestrator"],
   ["architect", "dev-1", "dev-2"],

@@ -114,22 +114,31 @@ fi
 case "$ACTION" in
   start)
     require_project
+    # Per-phase timing: provisioning used to be a black box that felt endless;
+    # the seconds land in the plugin log so the next slow run is data.
+    t_phase="$(date +%s)"
     echo "== 1/4 setup check =="
     if ! "$ROOT/scripts/factory-doctor.sh"; then
       echo "" >&2
       echo "Setup has problems — fix the FAIL lines above, then re-run factory-start." >&2
       exit 1
     fi
-    echo "== 2/4 fix what's missing =="
+    t_check="$(( $(date +%s) - t_phase ))"
+    t_phase="$(date +%s)"
+    echo "== 2/4 fix what's missing (setup check: ${t_check}s) =="
     if ! "$ROOT/scripts/factory-setup.sh"; then
       echo "" >&2
       echo "Setup could not fix everything above — resolve the hints, then" >&2
       echo "re-run factory-start." >&2
       exit 1
     fi
-    echo "== 3/4 provision =="
+    t_setup="$(( $(date +%s) - t_phase ))"
+    t_phase="$(date +%s)"
+    echo "== 3/4 provision (fix: ${t_setup}s) =="
     "$ROOT/scripts/factory-up.sh" "$project"
-    echo "== 4/4 dispatch =="
+    t_up="$(( $(date +%s) - t_phase ))"
+    t_phase="$(date +%s)"
+    echo "== 4/4 dispatch (provision: ${t_up}s) =="
     task_file="$(resolve_task_file)"
     if [[ -z "$task_file" ]]; then
       # No task: open a kickoff session by default — the foreman grills the
@@ -182,20 +191,25 @@ case "$ACTION" in
     ;;
   kickoff)
     require_project
+    t_phase="$(date +%s)"
     echo "== 1/3 setup check =="
     if ! "$ROOT/scripts/factory-doctor.sh"; then
       echo "" >&2
       echo "Setup has problems — fix the FAIL lines above, then re-run factory-kickoff." >&2
       exit 1
     fi
-    echo "== 2/3 fix what's missing =="
+    t_check="$(( $(date +%s) - t_phase ))"
+    t_phase="$(date +%s)"
+    echo "== 2/3 fix what's missing (setup check: ${t_check}s) =="
     if ! "$ROOT/scripts/factory-setup.sh"; then
       echo "" >&2
       echo "Setup could not fix everything above — resolve the hints, then" >&2
       echo "re-run factory-kickoff." >&2
       exit 1
     fi
-    echo "== 3/3 provision + open the session =="
+    t_setup="$(( $(date +%s) - t_phase ))"
+    t_phase="$(date +%s)"
+    echo "== 3/3 provision + open the session (fix: ${t_setup}s) =="
     "$ROOT/scripts/factory-up.sh" "$project"
     exec "$ROOT/scripts/factory-kickoff.sh" "$project"
     ;;

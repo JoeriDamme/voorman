@@ -83,9 +83,12 @@ if [[ $DRY_RUN -eq 0 ]]; then
   hr::server_ready || hr::die "no reachable Herdr server. Start one first: run 'herdr' (or 'herdr server'), then re-run."
   workspace_id="$(hr::workspace_find "$LABEL")"
   [[ -n "$workspace_id" ]] || hr::die "no workspace '$LABEL' — provision the team first: scripts/factory-up.sh $PROJECT"
-  orch_pane="$(hr::agent_pane orchestrator)"
+  # Workspace-scoped resolution: never a bare name lookup — that can resolve
+  # to another factory's team (Herdr names are per-server). Dispatch through
+  # the pane id, so work cannot route across projects.
+  orch_pane="$(hr::agent_pane_in "$workspace_id" orchestrator)"
   [[ -n "$orch_pane" ]] || hr::die "orchestrator agent is not live in '$LABEL' — run factory-up.sh, then re-run."
-  orch_status="$(hr::agent_status orchestrator)"
+  orch_status="$(hr::agent_status_in "$workspace_id" orchestrator)"
   case "$orch_status" in
     working)
       hr::warn "orchestrator is working — the kickoff prompt may queue behind its current work." ;;
@@ -148,7 +151,9 @@ if [[ $DRY_RUN -eq 1 ]]; then
 fi
 
 # ---- send ---------------------------------------------------------------------
-if ! hr::agent_prompt_file orchestrator "$prompt_file"; then
+# Dispatch through the workspace-scoped pane id (see preflight), never the
+# bare name — a name lookup can resolve to another factory's orchestrator.
+if ! hr::agent_prompt_file "$orch_pane" "$prompt_file"; then
   hr::die "failed to dispatch kickoff — inspect the pane: herdr agent attach orchestrator"
 fi
 

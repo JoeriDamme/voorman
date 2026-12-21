@@ -45,6 +45,10 @@ hr::workspace_find() {
 }
 
 # Print pane_id hosting the agent with the given live name (empty if none).
+# GLOBAL lookup: Herdr agent names are unique per SERVER, not per workspace —
+# this can resolve to another factory's team. Prefer hr::agent_pane_in when a
+# workspace is known; dispatch through the returned pane id, never a bare
+# name, so work can never route across projects (the snipv2/tetris leak).
 hr::agent_pane() {
   herdr agent list \
     | jq -r --arg name "$1" \
@@ -53,10 +57,29 @@ hr::agent_pane() {
 }
 
 # Print lifecycle status (idle|working|blocked|done|unknown) of a named agent.
+# GLOBAL lookup — see hr::agent_pane; prefer hr::agent_status_in.
 hr::agent_status() {
   herdr agent list \
     | jq -r --arg name "$1" \
       '.result.agents[] | select(.name == $name) | .agent_status' \
+    | head -n 1
+}
+
+# Print pane_id hosting the named agent WITHIN the given workspace (empty if
+# none). Workspace-scoped resolution: the only safe lookup for dispatch and
+# reuse decisions — it cannot resolve to another factory's team.
+hr::agent_pane_in() { # $1 = workspace_id, $2 = agent name
+  herdr agent list \
+    | jq -r --arg ws "$1" --arg name "$2" \
+      '.result.agents[] | select(.workspace_id == $ws and .name == $name) | .pane_id' \
+    | head -n 1
+}
+
+# Print lifecycle status of a named agent within the given workspace.
+hr::agent_status_in() { # $1 = workspace_id, $2 = agent name
+  herdr agent list \
+    | jq -r --arg ws "$1" --arg name "$2" \
+      '.result.agents[] | select(.workspace_id == $ws and .name == $name) | .agent_status' \
     | head -n 1
 }
 

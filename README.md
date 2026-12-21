@@ -96,9 +96,10 @@ sidebar for the phase and milestone toasts, or ask for the table:
 | Herdr concept | Factory use |
 | --- | --- |
 | Workspace | One per target project (`factory-up.sh <project-dir>`) |
-| Tab `team` | The team layout |
-| Panes | One per role, laid out in columns from `factory.toml` |
-| Agents | Named per role (`orchestrator`, `dev-1`, …) — addressable by name |
+| Tab `team` | The orchestrator alone — the pane you watch (default `layout.mode = "tabs"`) |
+| Tabs | One per role (`architect`, `dev-1`, …): the tab bar is the roster overview; columns mode lays the roster out in panes instead |
+| Panes | One per role — a full tab in tabs mode, columns from `factory.toml` in columns mode |
+| Agents | Named per role (`orchestrator`, `dev-1`, …) — addressable by name. Herdr names are unique per server, so one factory runs at a time (factory-up refuses a second one loudly) |
 | Sidebar tokens | `$role`/`$stage` per pane, `$task`/`$phase` per workspace — layout in `config/sidebar-snippet.toml` |
 | Worktrees | Created by the foreman for parallel developers (phase 3+) |
 
@@ -204,11 +205,16 @@ scripts/factory-down.sh my-project
 ```
 
 `factory-up.sh` is idempotent and never skips a role: re-running reuses live
-agents by name, and every missing role gets a pane. Free shell panes of the
-team tab are filled first; when the tab can't host the roster and nothing
-live would be lost (and the tab is provably the factory's — `team` label or
-roster-labeled panes), it is rebuilt with the canonical layout; otherwise new
-panes are split in (hybrid layout — tear down and re-up for pristine).
+agents **within the project's workspace** (a bare name lookup can resolve to
+another factory's team — Herdr names are per server — so reuse and every
+dispatch resolve through the workspace), and every missing role gets a pane.
+Agent starts run in parallel (one background job per role), so the roster
+comes up in roughly the time of a single start. In tabs mode each role also
+owns a tab; in columns mode free shell panes of the team tab are filled
+first, and when the tab can't host the roster and nothing live would be lost
+(and the tab is provably the factory's — `team` label or roster-labeled
+panes), it is rebuilt with the canonical layout; otherwise new panes are
+split in (hybrid layout — tear down and re-up for pristine).
 
 Options: `--dry-run` (print the plan, change nothing, works offline),
 `--no-briefs` (start agents without their first prompt), `--label L`
@@ -296,12 +302,19 @@ entry).
   `brief` (markdown file sent as first prompt), optional `kind` override,
   optional `args` passed to the agent executable, `skills` (documentation of
   which Matt Pocock skills the role uses).
+- `[layout] mode` — `"tabs"` (default) or `"columns"`. Tabs: the `team` tab
+  hosts the orchestrator alone and every other role gets a tab labeled with
+  its role id — the tab bar is the roster overview and you watch one calm
+  control room. Columns: the classic grid, below.
 - `[layout] columns` — column order left→right; the first role of the first
-  column gets the root pane; roles within a column stack downward. Optional
-  `column_ratios` sizes the right-splits. Optional `row_weights` (role-id →
-  number, default 1) sizes the downward splits so final heights are
-  proportional to the weights — without it the stack halves at every step
-  (last role: 1/8 of the column) and a cramped pane reads as wedged.
+  column gets the root pane (in tabs mode: the team tab, and the column order
+  defines the tab order — the key may be omitted in tabs mode, then the
+  roster declaration order is the tab order). Roles within a column stack
+  downward. Optional `column_ratios` sizes the right-splits (columns mode).
+  Optional `row_weights` (role-id → number, default 1) sizes the downward
+  splits so final heights are proportional to the weights — without it the
+  stack halves at every step (last role: 1/8 of the column) and a cramped
+  pane reads as wedged.
 
 Role behavior lives in `roles/*.md` — edit briefs to change how a role works;
 no script changes needed.
@@ -474,6 +487,20 @@ else. See `retro/README.md` for the loop.
 - **Agent start failed / `agent_not_ready`** — the pane's shell wasn't at its
   prompt, or the agent CLI isn't on the server's PATH. Check `herdr agent
   explain <pane>`.
+- **"Agent name collision — another factory is live on this server"** —
+  Herdr agent names are unique per server, so two factories cannot run at
+  once. The message names the colliding workspace; tear it down first
+  (`scripts/factory-down.sh <its-label> --yes`), then re-run.
+- **Work from another project leaked into this team's panes** — a misrouted
+  signal (e.g. a resume message typed into the wrong orchestrator pane after
+  a restart). The factory guards this in three layers: every script resolves
+  agents within the project's workspace (a name-only lookup can never reach
+  another team), `factory-up` refuses to reuse or collide with another
+  factory's live team, and the orchestrator's brief carries the *one factory,
+  one project* rule — a signal about another repo is reported and notified,
+  never acted on. If an old run already leaked: stop the team
+  (`factory-down.sh <label>`) and resume the right project
+  (`factory-resume.sh <that-project>`).
 - **An agent shows `idle` but is waiting for you** — Herdr's blocked detection
   is strict; unfamiliar approval dialogs can look idle. Inspect the pane
   (`herdr agent attach <name>`) before assuming it's done.
@@ -593,3 +620,14 @@ else. See `retro/README.md` for the loop.
       stand-in); role briefs route long test output to a dedicated tests tab
       (closed after) instead of splitting the team tab; `factory-doctor`
       warns on cramped role panes and unlabeled team-tab scars
+- [x] Multi-project safety, speed pass, tabs layout (tetris/snipv2 dogfood) —
+      workspace-scoped agent resolution everywhere (name-only lookups could
+      route work across factories), a name-collision guard (Herdr names are
+      per server — one factory at a time, loudly), and the orchestrator's
+      *one factory, one project* rule: a misrouted signal about another repo
+      is reported and notified, never acted on (the snipv2 resume signal had
+      landed in tetris's orchestrator and been adopted). Agent starts run in
+      parallel and factory-start logs per-phase seconds; `layout.mode =
+      "tabs"` — the team tab hosts the orchestrator alone, one labeled tab
+      per role, columns kept as an option. (check.sh + dry-runs verified
+      2026-12-21; live smoke-test pending)

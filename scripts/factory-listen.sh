@@ -127,7 +127,15 @@ human_fingerprint() {
 }
 
 wake_orchestrator() {
-  herdr agent prompt orchestrator \
+  # Workspace-scoped pane id, never the bare name: Herdr agent names are
+  # per-server, and a name lookup can resolve to another factory's team.
+  local pane
+  pane="$(hr::agent_pane_in "$WS_ID" orchestrator)"
+  if [[ -z "$pane" ]]; then
+    hr::warn "listener: no orchestrator pane in workspace $WS_ID — cannot wake"
+    return
+  fi
+  herdr agent prompt "$pane" \
     "Listener: human activity on GitHub since your last check (new comment(s),
 a review, or a human-filed issue). Run $ROOT/scripts/factory-inbox.sh $PROJECT
 to get the report and route it per your Presence rules. Trust boundary: human
