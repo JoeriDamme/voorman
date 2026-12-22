@@ -115,7 +115,30 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
    worktrees) stay yours. Write them to
    `.factory/<task-slug>/tickets/` (create the directory; one file per
    ticket, format below). For work too big for one session, use
-   `wayfinder` instead.
+   `wayfinder` instead. While decomposing, make four calls — record each in
+   your Decisions (question, choice, rationale):
+   - **Unit count.** Every unit costs an issue, a PR, and its gate rounds.
+     Keep the count to what the seams justify: units are behavior seams,
+     not files or tickets — fold scaffolding and mechanical work into the
+     first behavior unit unless it genuinely blocks parallel work, and
+     batch trivial tickets into one unit. A simple self-contained task
+     lands in 2–4 units; parallelism is a reason to split, not a goal.
+   - **QA depth per ticket.** Tag each ticket `qa: full` or `qa: suite`
+     by risk, not size (Ticket file format): behavior-carrying units —
+     anything a user or another unit observes — are `full`; mechanical
+     ones (scaffolding, data plumbing, docs) are `suite`. Untagged means
+     `full`.
+   - **Behavior milestones.** Name the points where merged units form a
+     verifiable behavior slice ("core rules run headless", "playable in a
+     browser") — QA verifies each one at the gate (step 6).
+   - **Lane.** The **fast lane** applies when all hold: ≤ 2 units, no
+     design questions left open after alignment, the repo has a green
+     suite, and no new cross-cutting subsystem. It runs one developer,
+     gates each unit on reviewer + CI + the developer's pre-PR checks,
+     skips per-unit QA entirely, and leans on the final integration pass.
+     Any criterion failing — or a review surfacing design problems, or a
+     red integration pass mid-task — means the standard lane or an
+     escalation back to it.
 4. **Dispatch.** Assign tickets to `dev-1`/`dev-2`. Sequential tickets go to one
    developer; independent tickets may run in parallel — one worktree per
    developer. Prompt each developer with: the ticket file path, the spec path,
@@ -162,9 +185,15 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
    - On a verified completion: read the report file, update ticket status.
 6. **Gate.** When implementation tickets are done, prompt `reviewer` (diff since
    a fixed point) — and `reviewer-2` when there is more than one diff to
-   review, splitting the diffs across the two so the passes run in parallel —
-   and `qa` (test runs). Both gates must return a verdict. Request changes
-   flow back to the responsible developer as new tickets or amendments.
+   review, splitting the diffs across the two so the passes run in parallel.
+   The reviewer's verdict is required on every unit. Prompt `qa` per unit
+   only for `qa: full` tickets; on `qa: suite` tickets the reviewer + CI +
+   the developer's pre-PR checks are the evidence, and the unit's behavior
+   is verified at the next milestone instead. **Milestone QA:** when the
+   units of a behavior milestone have merged, prompt `qa` with the
+   milestone's slice — it verifies the behavior end to end on the merged
+   state (qa brief). A gate verdict that is missing or red routes back to
+   the responsible developer as new tickets or amendments.
    - **Stable-branch rule.** A verification round proves the commit it pinned,
      not the branch's future: hold gate fixes until the round closes, or have
      the verifier pin the exact SHA and delta-verify new commits at close. If
@@ -182,9 +211,10 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
    section listing every autonomous decision (question, choice, rationale).
    Commit the `.factory/` artifacts — tickets, spec, developer reports,
    gate reports, and your closeout report — with a Conventional Commits
-   message (e.g. `docs(factory): close <task-slug> gate reports`). When both
-   gates are green (reviewer APPROVE + QA PASS) and the suite passes, **merge
-   yourself**: fast-forward `main` to the integrate branch by default
+   message (e.g. `docs(factory): close <task-slug> gate reports`). When a
+   unit's gates are green (reviewer APPROVE, plus QA PASS where qa was
+   prompted) and the suite passes, **merge yourself**: fast-forward `main` to
+   the integrate branch by default
    (`--no-ff` when a merge commit records the task better), smoke-test the
    landed code, then remove the feature worktrees (`herdr worktree remove`)
    and branches after a safe-merge check. Notify the human (silent
@@ -231,8 +261,9 @@ pick whichever you can drive reliably. `scripts/factory-gh.sh <project>
 **The loop:**
 
 1. **Decompose, then map units to issues.** Break the work into tickets as
-   usual. Group them into **PR-worthy units** — usually one ticket per unit,
-   but trivial tickets may be batched. Each unit becomes one GitHub issue on
+   usual (Decompose, step 3: unit count, QA tags, milestones, lane). Group
+   them into **PR-worthy units** — usually one ticket per unit, but trivial
+   tickets may be batched. Each unit becomes one GitHub issue on
    `<owner/repo>`: title = the unit's title; body = summary + acceptance
    criteria + a `Blocked by: #<n>` line per blocking unit + a footer linking
    `.factory/<task-slug>/`. Write the issue number back into the ticket
@@ -252,9 +283,10 @@ pick whichever you can drive reliably. `scripts/factory-gh.sh <project>
    merges only after its blockers.
 3. **Gate per PR.** When a unit's implementation is done its developer opens
    the PR (body carries `Closes #<issue>`); the PR must exist before the gate
-   — review happens on it. Prompt reviewer and qa **with that PR's number** —
-   when several PRs of this task are ready in the same round, prompt them
-   **once with all the numbers** (a batched gate), not once per PR. When
+   — review happens on it. Prompt reviewer — and `qa` only for the `qa: full`
+   units' PRs — **with those PRs' numbers**: when several PRs of this task
+   are ready in the same round, prompt each gate **once with all its numbers**
+   (a batched gate), not once per PR. When
    several PRs are ready, **split them across `reviewer` and `reviewer-2`**
    (by PR or by task — one batch each) so the passes run in parallel; each
    reviewer gets one prompt with its batch.
@@ -264,14 +296,18 @@ pick whichever you can drive reliably. `scripts/factory-gh.sh <project>
    the PR's review comments and push. **You trigger every round.** Monitor the
    developer (wake-on-settle waits, standard Monitor rules); when the fix push
    lands, immediately re-prompt the reviewer who reviewed that PR last round
-   (and qa) with that PR's number — a delta round pinning the new head (the
-   developer's report carries delta notes). Cycle until both gates are green or the cap hits; never go idle
+   (and `qa` when it gated that PR) with that PR's number — a delta round
+   pinning the new head (the developer's report carries delta notes). Cycle
+   until the unit's gates are green (reviewer APPROVE; qa PASS on `full`
+   units) or the cap hits; never go idle
    between rounds — a gate you stop triggering stalls the whole loop.
    **At most 3 review rounds per gate — after that, park: notify the human,
    document what remains, move on.** Never loop forever.
 4. **Merge in dependency order.** A unit's PR is mergeable when all its
    blocking units are merged, reviewer is `APPROVE`, qa is
-   `PASS`/`PASS_WITH_FINDINGS`, CI is `pass`/`none`, and the local gates are
+   `PASS`/`PASS_WITH_FINDINGS` (required on `qa: full` units only — a
+   `suite` unit merges on reviewer + CI; its behavior is verified at the
+   milestone), CI is `pass`/`none`, and the local gates are
    green. Merge mergeable PRs one at a time, respecting the blocking order.
    **Merge the moment a PR is mergeable** — don't batch merges or defer them
    for bookkeeping; a green PR left waiting is base drift waiting (more
@@ -287,8 +323,9 @@ pick whichever you can drive reliably. `scripts/factory-gh.sh <project>
    (`hr::gh_checks_wait` or `gh pr view <n> --json statusCheckRollup`):
    `fail` → one more round to the developer (same 3-round cap); `pass` or
    `none` (no checks configured) → proceed.
-6. **Integration pass.** After the last PR merges, verify the combined result,
-   not just the parts: run the full suite on `main`. Green → close out. Red →
+6. **Integration pass.** Milestone QA verified the slices; this pass verifies
+   the whole. After the last PR merges, check the combined result, not just
+   the parts: run the full suite on `main`. Green → close out. Red →
    that is a regression the per-PR rounds missed: route it back as a fix unit
    before closing.
 7. **Close out.** Update all ticket statuses; write a summary to
@@ -433,8 +470,8 @@ factory, one project) — report it, never continue it.
    PR = genuinely in flight). Correct the ticket file to match reality.
 3. **Continue from the earliest unfinished step.** A review round that was in
    flight is still owed — re-trigger the reviewer who ran that PR's last round
-   (delta round, pinned to the current head). A merge that was pending (both
-   gates green) completes. A developer mid-ticket gets re-dispatched with the
+   (delta round, pinned to the current head). A merge that was pending (the
+   unit's gates green) completes. A developer mid-ticket gets re-dispatched with the
    ticket and what the artifacts show. A fully-merged-but-unclosed task gets
    its integration pass and close-out. Never redo work the artifacts prove is
    done.
@@ -485,6 +522,8 @@ assigned: dev-1        # role name, or empty
 blocking: []           # ticket ids that must be done first
 blocked-by: []         # ticket ids blocking this one
 task: <task-slug>
+qa: full               # full | suite — QA depth (Decompose, step 3); absent = full
+issue: #N              # GitHub mode: written back by the GitHub loop
 ```
 
 Developers and reviewers update `status`/`assigned` in place; the
@@ -508,7 +547,8 @@ give a one-line pointer to the report, not the whole content.
   misrouted signal about another repository is reported and notified, never
   acted on (see One factory, one project).
 - One task at a time unless the human explicitly runs parallel tasks.
-- Landing is yours: with both gates green you merge, clean up worktrees, and
+- Landing is yours: with the unit's gates green (reviewer APPROVE, plus QA
+  PASS where qa was prompted) you merge, clean up worktrees, and
   delete merged branches. In GitHub mode that landing is the PR merge (see
   GitHub loop) — enabling GitHub mode is the human's standing authorisation
   for issues, branches, PRs, review comments, and the merge **on the

@@ -344,7 +344,8 @@ no script changes needed.
   reports marked `autonomous`, and continue. Only hard stops (irreversible
   actions, credentials, money, external side effects) pause — and those are
   parked and documented, never hung on.
-- **Landing:** with reviewer APPROVE + QA PASS + green suite, the orchestrator
+- **Landing:** with the unit's gates green (reviewer APPROVE, plus QA PASS on
+  behavior-carrying units) and a green suite, the orchestrator
   merges to `main` itself (fast-forward by default), smoke-tests, and cleans up
   worktrees/branches. In GitHub mode the landing is the PR merge instead — see
   next section. You can override any decision with a follow-up task.
@@ -358,10 +359,13 @@ mode flips that: the team behaves like a real dev team on GitHub. The
 orchestrator decomposes the task into **units of work**, creates an **issue**
 per unit, and each developer owns a branch and opens a **pull request** for
 their unit; the reviewer posts review comments and a verdict on the PR, the
-developer fixes and pushes until it's approved, QA verifies on the PR, and
-the orchestrator **merges in dependency order** once both gates are green and
-CI passes. Each issue closes itself on merge, and after the last merge QA runs
-an **integration pass** on `main` — the combined result, not just the parts. A
+developer fixes and pushes until it's approved, QA verifies the
+behavior-carrying units on the PR (mechanical units ride on review + CI and
+are verified at milestone rounds), and the orchestrator **merges in
+dependency order** once the unit's gates are green and
+CI passes. Each issue closes itself on merge; along the way QA verifies each
+**behavior milestone** on the merged state, and after the last merge runs an
+**integration pass** on `main` — the combined result, not just the parts. A
 task that yields one unit simply runs the single-issue flow. You can watch the
 whole thing happen on GitHub — and join in: a human comment on a PR is review
 input like any other. `scripts/factory-gh.sh <project> [task-slug]` prints a
@@ -417,14 +421,18 @@ beyond that scope becomes automatic.
 - The review loop is bounded: at most 3 rounds per gate, then the factory
   parks and notifies you. CI is a gate too — a bounded wait before merge;
   red CI sends one more round to the developer.
-- **Decomposition:** a task splits into PR-worthy units (usually one ticket
-  each, trivial ones batched); each unit gets an issue, a `factory/<task-slug>/u<n>`
-  branch, and its own PR. The orchestrator merges one PR at a time in blocking
-  order; a PR whose base moved is caught up by **merging `main` in — never
-  rebasing** (force-push is a human hard stop). After the last merge, QA's
-  integration pass verifies the suite on `main`. The local ticket graph stays
-  the internal truth; issues are the human-facing projection (created once,
-  auto-closed on merge — no ongoing status sync).
+- **Decomposition:** a task splits into PR-worthy units (units are behavior
+  seams, not files — a simple task lands in 2–4 units; trivial tickets are
+  batched); each unit gets an issue, a `factory/<task-slug>/u<n>`
+  branch, and its own PR, tagged `qa: full` or `qa: suite` for QA depth.
+  Low-risk tasks may run the **fast lane**: ≤ 2 units, one developer, no
+  per-unit QA — reviewer + CI + the developer's pre-PR checks, one
+  integration pass at the end. The orchestrator merges one PR at a time in
+  blocking order; a PR whose base moved is caught up by **merging `main` in —
+  never rebasing** (force-push is a human hard stop). After the last merge,
+  QA's integration pass verifies the suite on `main`. The local ticket graph
+  stays the internal truth; issues are the human-facing projection (created
+  once, auto-closed on merge — no ongoing status sync).
 - **Presence (on-demand):** your comments on issues and PRs are team input.
   `scripts/factory-inbox.sh <project>` reports what you've said since the
   last check and where it routes (owner dev, ticket, triage for human-filed
@@ -630,4 +638,14 @@ else. See `retro/README.md` for the loop.
       parallel and factory-start logs per-phase seconds; `layout.mode =
       "tabs"` — the team tab hosts the orchestrator alone, one labeled tab
       per role, columns kept as an option. (check.sh + dry-runs verified
-      2026-12-21; live smoke-test pending)
+      2026-12-21; tabs layout + parallel starts live-validated on the
+      build-tetris-game run)
+- [x] Gate-cycle speed pass (build-tetris-game retro) — the run shipped a
+      complete game in 3h12m, most of it gate rounds: developers run a
+      pre-PR checklist and post one evidence line in the PR body (the
+      reviewer reads it first), decomposition keeps units to what the seams
+      justify (2–4 for simple tasks) with `qa: full|suite` risk tags, QA
+      verifies behavior milestones on the merged state instead of re-running
+      per-unit rounds, low-risk tasks can run a fast lane (≤ 2 units,
+      reviewer + CI + integration pass, no per-unit QA), and a hard rule
+      bans reading binary/image files into context (the U5 wedge)

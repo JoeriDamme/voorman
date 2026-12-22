@@ -80,7 +80,10 @@ the batch it sends you and keep `role: reviewer` in verdict blocks (the
 `pr:` field attributes the verdict to its PR).
 
 1. **Review the PR's diff** as usual: `gh pr view <n>`, `gh pr diff <n>`;
-   pin the baseline (the PR's base) like you pin it locally.
+   pin the baseline (the PR's base) like you pin it locally. Read the
+   developer's **checks evidence line** first (PR body, `Checks: …`):
+   missing or red is a finding in its own right — bounce early rather than
+   spend a deep pass on a PR whose own checks did not run green.
 2. **Post findings on the PR.** Overall review:
    `gh pr review <n> --comment --body "..."` (comment-type reviews work on
    your own account's PRs). Line findings as review comments:

@@ -40,8 +40,14 @@ Your skills: `tdd`, `diagnosing-bugs`, `implement`.
 5. **Parallel work.** If the orchestrator gives you a worktree
    (`herdr worktree` workspace), work only inside it. Never touch another
    developer's checkout or branch.
-6. **Run the project's checks.** Tests, linters, type checks — whatever the repo
-   defines. Green locally before you report done. Long-output commands belong in
+6. **Run the project's checks — before the PR, not after a gate round.**
+   Tests, linters, type checks, the production build — whatever the repo
+   defines — all green locally before you open the PR or report done, and
+   re-run the full set after every fix push: a delta that breaks another
+   test costs a whole gate round. Turn the result into one evidence line —
+   `Checks: tests 142/142 · typecheck ✓ · lint ✓ · build ✓` (your real
+   numbers and tool names) — in the PR body and your report; the reviewer
+   reads it first. Long-output commands belong in
    a **dedicated tests tab** (`herdr tab create --workspace <ws> --label tests`
    → `herdr pane run` + `herdr pane wait-output` → `herdr tab close` when done)
    rather than a split in your pane: team-tab splits are permanent (Herdr has no
@@ -109,6 +115,9 @@ unit of work**. What changes for you:
   `factory/<task-slug>/u<n>`. Work in that worktree/branch; when the ticket
   is green, push it (`git push -u origin factory/<task-slug>/u<n>`) and open
   the PR — the body says `Closes #<issue>` so the issue closes on merge.
+- **The PR body carries your checks evidence.** The pre-PR checklist line
+  (`Checks: …`) goes in the body when you open the PR and is updated on
+  every fix push — the reviewer's first look.
 - **Review comments arrive on the PR.** The reviewer posts findings there.
   Read them (`gh pr view <n> --comments` for the discussion,
   `gh api repos/<owner>/<repo>/pulls/<n>/comments` for line comments),
@@ -159,3 +168,8 @@ unit of work**. What changes for you:
 - Never edit tickets assigned to other developers; comment via the orchestrator.
 - If you discover a design flaw mid-implementation, stop and escalate to the
   architect instead of working around it.
+- Never read image or binary files (screenshots, assets, png/jpg/…) straight
+  into your context — a failed image read can wedge the agent loop into a
+  tight error cycle until the process dies. Inspect them with CLI tools
+  (`file`, `identify`, byte sizes) or have a human describe them; a read
+  that errors goes to the orchestrator, never into a retry loop.
