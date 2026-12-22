@@ -107,8 +107,15 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
    the decomposition's design — modules, seams, dependencies — so step 3
    is a mechanical pass over stated design. Otherwise the design is
    settled and the spec is short: write it yourself with `to-spec`
-   (state modules/seams/dependencies there too). The spec header names
-   its author either way.
+   (state modules/seams/dependencies there too) — but run a
+   **design sanity pass** first: walk your alignment decisions one by
+   one through the architect's lens — deep modules behind small
+   interfaces, placed at clean seams, testable through that interface,
+   nothing shallow or entangling — and record the pass as a decision:
+   what you checked, what you confirmed or amended, and why no
+   architect dispatch was needed. A question the pass cannot settle is
+   a design question left open: dispatch the architect after all. The
+   spec header names its author either way.
 3. **Decompose.** Use `to-tickets` to split the spec's modules/seams into
    tracer-bullet tickets with explicit blocking edges — units follow the
    stated design; dispatch logistics (who runs what in parallel,
