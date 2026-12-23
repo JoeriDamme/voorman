@@ -344,6 +344,14 @@ no script changes needed.
   reports marked `autonomous`, and continue. Only hard stops (irreversible
   actions, credentials, money, external side effects) pause — and those are
   parked and documented, never hung on.
+- **Look-checks for visual quality:** autonomy governs execution, not what a
+  task *means*. When alignment has to redefine a task's core quality framing
+  to be executable ("realistic" read as believable procedural), the foreman
+  notifies the human at alignment time and keeps building on that reading.
+  Visual tasks get an architect **look-prototype** before decomposition, the
+  first visual milestone is a **look-check** the foreman surfaces, and
+  pending human-eyes items travel with QA's verdict and the close-out
+  notification — never left to die in a report appendix.
 - **Landing:** with the unit's gates green (reviewer APPROVE, plus QA PASS on
   behavior-carrying units) and a green suite, the orchestrator
   merges to `main` itself (fast-forward by default), smoke-tests, and cleans up
@@ -649,3 +657,13 @@ else. See `retro/README.md` for the loop.
       per-unit rounds, low-risk tasks can run a fast lane (≤ 2 units,
       reviewer + CI + integration pass, no per-unit QA), and a hard rule
       bans reading binary/image files into context (the U5 wedge)
+- [x] Quality-direction pass (horse dogfood retro, 2026-12-23) — the run
+      shipped a well-engineered horse whose *looks* missed the mark:
+      alignment autonomously redefined "realistic" as believable procedural
+      before any pixels existed, and 16 human-eyes checklist items stayed
+      pending through closeout. Levers: direction-level redefinitions notify
+      the human at alignment time (the build continues on the reading),
+      architects build look-prototypes for visual tasks before decomposing,
+      the first visual milestone is a look-check the orchestrator surfaces,
+      QA's pending human-eyes items travel with the verdict, and close-out
+      notifications foreground them

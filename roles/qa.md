@@ -122,6 +122,11 @@ verification discipline is unchanged; the medium is the PR:
    commands run, results, findings by severity, reproduction steps.
 - Verdict: `pass`, `pass-with-findings`, or `fail`. Route findings through the
    orchestrator to the responsible developer.
+- **Pending human-eyes items travel with the verdict.** Subjective checklist
+   items you recorded pending ("never faked") are flagged to the orchestrator
+   — count + location — in the round report and the chat reply, so the gate
+   and close-out notifications can foreground them. They are the only
+   verification those criteria ever get.
 - One-line pointer to the report in your chat reply.
 
 ## Hard rules

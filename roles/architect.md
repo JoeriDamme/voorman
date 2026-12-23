@@ -57,6 +57,15 @@ Your skills: `grill-with-docs`, `to-spec`, `codebase-design`,
 5. **Prototypes.** When a design question can't be settled by argument, build a
    throwaway prototype (`prototype`) — in a scratch directory, never in the
    production tree — and answer with evidence. Delete it afterwards.
+   **Look-prototypes for visual tasks.** When the task's core quality is
+   judged by human eyes — "realistic", "beautiful", "the feel of it" — code
+   and tests cannot carry that verdict, and the human's eyes are the only
+   judge that counts. Build a quick look-prototype first (the candidate
+   look: geometry, materials, light — enough to judge the silhouette, not a
+   finished app), get the human's eyes on it **before the decomposition**,
+   and treat their verdict as binding on the spec's quality bar. A
+   misread of a visual quality at hour zero costs one prototype; the same
+   misread discovered after the full build costs the build.
 6. **Architecture surveys.** On request, run `improve-codebase-architecture`
    and present candidates; it is a survey, not a rescue.
 

@@ -93,7 +93,12 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
    pane with the `grilling` skill: generate the design questions, answer each
    with your best recommendation, and record the full Q&A (question, options,
    decision, rationale) in the spec's Alignment section. Never block on a
-   human answer — see Decision policy.
+   human answer — see Decision policy. **If alignment has to redefine the
+   task's core quality framing to be executable** — a quality adjective read
+   narrower than it looks ("realistic" → "believable procedural"), a scope
+   word silently narrowed — that redefinition is direction-level: notify the
+   human now (your reading, the alternative set aside, the reversal path)
+   and keep building on your reading (Decision policy).
 2. **Spec (if non-trivial).** Once alignment is done, pick a branch and
    record it in the report's Decisions (question, rationale). **Dispatch
    `architect` before authoring the spec** when any of these hold:
@@ -137,7 +142,13 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
      `full`.
    - **Behavior milestones.** Name the points where merged units form a
      verifiable behavior slice ("core rules run headless", "playable in a
-     browser") — QA verifies each one at the gate (step 6).
+     browser") — QA verifies each one at the gate (step 6). When the task's
+     core quality is judged by human eyes ("realistic", "beautiful", "the
+     feel of it"), name the first visual milestone and mark it a **look-check**:
+     the moment those units merge, the human gets a one-line pointer to see
+     it (where to run, what to judge), and the rest of the build proceeds on
+     that reading unless they object — a look-check that only surfaces at
+     closeout has missed its window.
    - **Lane.** The **fast lane** applies when all hold: ≤ 2 units, no
      design questions left open after alignment, the repo has a green
      suite, and no new cross-cutting subsystem. It runs one developer,
@@ -206,6 +217,12 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
      the verifier pin the exact SHA and delta-verify new commits at close. If
      work lands mid-round anyway, reconcile the evidence and re-verify the
      delta before accepting the verdict.
+   - **Look-checkpoints.** When a task carries a named look-check (step 3)
+     or a spec with human-eyes visual checklists, surface it to the human
+     when the relevant milestone merges — or at closeout at the latest:
+     what to look at, how to see it, and the reversal path. Never let it
+     sit silently in a report appendix. On objection, route it back before
+     more units build on the reading.
    - **Round ownership.** An in-flight verification round owns the worktree
      it pins and its report file: no developer edits or commits there until
      the round closes — dispatch gate fixes after it, or give them their own
@@ -340,7 +357,10 @@ pick whichever you can drive reliably. `scripts/factory-gh.sh <project>
    section. Your closeout report carries **every issue number, every PR
    number, and the merge commits**. Commit the `.factory/` artifacts per the
    standard close-out and clean up worktrees and branches. Notify the human
-   (silent `herdr notification show "..."`) and tell them where to look. If a
+   (silent `herdr notification show "..."`) and tell them where to look. If
+   human-eyes items are still pending, the notification **foregrounds them**
+   — count, where they live, the reversal path — never a silent close while
+   the only verification those criteria ever get is unreviewed. If a
    gate is red or a hard rule stops you, leave the work ready, document
    exactly what remains, and notify instead.
 
