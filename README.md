@@ -218,7 +218,8 @@ split in (hybrid layout — tear down and re-up for pristine).
 
 Options: `--dry-run` (print the plan, change nothing, works offline),
 `--no-briefs` (start agents without their first prompt), `--label L`
-(override workspace label).
+(override workspace label), `--with R,R` (also start on-demand roles),
+`--fresh` (replace the live agents by new ones).
 
 ## Herdr plugin
 
@@ -282,6 +283,7 @@ provisioning), `$task`/`$phase` per workspace (`factory-task.sh` reports the
 slug + `intake` at dispatch; `factory-kickoff.sh` reports `kickoff` and
 clears the task token; the foreman moves the phase at each milestone
 via `scripts/factory-stage.sh <project> <phase>` — `build`, `gate`, `closed`).
+The same moments start and stop the clock (see "Measuring and speed").
 
 To render them, merge `config/sidebar-snippet.toml` into your Herdr config
 and run `herdr server reload-config` — sidebar layouts are client-local
@@ -300,8 +302,9 @@ entry).
 - `[defaults] agent_kind` — default coding agent for all roles.
 - `[[roles]]` — `id` (Herdr agent name, `[a-z][a-z0-9_-]{0,31}`), `title`,
   `brief` (markdown file sent as first prompt), optional `kind` override,
-  optional `args` passed to the agent executable, `skills` (documentation of
-  which Matt Pocock skills the role uses).
+  optional `args` passed to the agent executable, optional
+  `start = "on-demand"` (not started until `factory-up.sh --with <id>`),
+  `skills` (documentation of which Matt Pocock skills the role uses).
 - `[layout] mode` — `"tabs"` (default) or `"columns"`. Tabs: the `team` tab
   hosts the orchestrator alone and every other role gets a tab labeled with
   its role id — the tab bar is the roster overview and you watch one calm
@@ -352,8 +355,23 @@ no script changes needed.
   first visual milestone is a **look-check** the foreman surfaces, and
   pending human-eyes items travel with QA's verdict and the close-out
   notification — never left to die in a report appendix.
-- **Landing:** with the unit's gates green (reviewer APPROVE, plus QA PASS on
-  behavior-carrying units) and a green suite, the orchestrator
+- **How much is checked follows risk.** The foreman tags each ticket:
+
+  | `risk:` | What | Review | QA |
+  | --- | --- | --- | --- |
+  | `small` | a text, a look, scaffolding, docs | one reviewer | none |
+  | `normal` | behavior someone observes | one reviewer | yes |
+  | `high` | can lose data, credentials, security, updates | both reviewers | yes |
+
+  QA runs once per task, at the end, on the joined result, and prepares while
+  the developers still build. A reviewer gets 8 minutes, QA 10; what they did
+  not reach is in the report under "Not checked". Only a finding with real
+  consequences (a `BLOCKER`) holds a task, the rest goes on a "Later" list.
+  After a fix only the fix is checked again. Never skipped: the full suite,
+  linters and type checks on the final head, and at least one review.
+- **Project rules win:** put other sizes or limits in `.factory/rules.md`. The
+  foreman reads it first, and follows it where it differs.
+- **Landing:** with the task's gates green and a green suite, the orchestrator
   merges to `main` itself (fast-forward by default), smoke-tests, and cleans up
   worktrees/branches. In GitHub mode the landing is the PR merge instead — see
   next section. You can override any decision with a follow-up task.
@@ -367,13 +385,10 @@ mode flips that: the team behaves like a real dev team on GitHub. The
 orchestrator decomposes the task into **units of work**, creates an **issue**
 per unit, and each developer owns a branch and opens a **pull request** for
 their unit; the reviewer posts review comments and a verdict on the PR, the
-developer fixes and pushes until it's approved, QA verifies the
-behavior-carrying units on the PR (mechanical units ride on review + CI and
-are verified at milestone rounds), and the orchestrator **merges in
-dependency order** once the unit's gates are green and
-CI passes. Each issue closes itself on merge; along the way QA verifies each
-**behavior milestone** on the merged state, and after the last merge runs an
-**integration pass** on `main` — the combined result, not just the parts. A
+developer fixes and pushes until it's approved, and the orchestrator **merges
+in dependency order** once review is green and CI passes. The last PR is held
+back: with everything else merged into it, its head is the joined result, and
+QA tests that once before it lands. Each issue closes itself on merge. A
 task that yields one unit simply runs the single-issue flow. You can watch the
 whole thing happen on GitHub — and join in: a human comment on a PR is review
 input like any other. `scripts/factory-gh.sh <project> [task-slug]` prints a
@@ -432,13 +447,11 @@ beyond that scope becomes automatic.
 - **Decomposition:** a task splits into PR-worthy units (units are behavior
   seams, not files — a simple task lands in 2–4 units; trivial tickets are
   batched); each unit gets an issue, a `factory/<task-slug>/u<n>`
-  branch, and its own PR, tagged `qa: full` or `qa: suite` for QA depth.
-  Low-risk tasks may run the **fast lane**: ≤ 2 units, one developer, no
-  per-unit QA — reviewer + CI + the developer's pre-PR checks, one
-  integration pass at the end. The orchestrator merges one PR at a time in
+  branch, and its own PR, tagged `risk: small`, `normal` or `high` (see
+  "How much is checked"). The orchestrator merges one PR at a time in
   blocking order; a PR whose base moved is caught up by **merging `main` in —
-  never rebasing** (force-push is a human hard stop). After the last merge,
-  QA's integration pass verifies the suite on `main`. The local ticket graph
+  never rebasing** (force-push is a human hard stop). After the last merge
+  the suite must be proven on `main` itself. The local ticket graph
   stays the internal truth; issues are the human-facing projection (created
   once, auto-closed on merge — no ongoing status sync).
 - **Presence (on-demand):** your comments on issues and PRs are team input.
@@ -461,6 +474,40 @@ beyond that scope becomes automatic.
   formal verdict. Merge retries with `--admin` when branch protection
   refuses; a second refusal parks and notifies you (a hard stop: a human
   merges).
+
+## Measuring and speed
+
+**Every task is measured.** At `closed`, `factory-stage.sh` runs
+`scripts/factory-stats.sh`, which reads the agents' own session logs and
+splits the task into building, checking, foreman alone and nobody busy. Time
+the Mac slept is left out. Nobody has to fill anything in:
+
+```bash
+scripts/factory-stats.sh ~/code/my-project --list        # all tasks, median, share of checking
+scripts/factory-stats.sh ~/code/my-project my-task       # one task, per agent
+scripts/factory-stats.sh ~/code/my-project old-task --from "2027-01-01 18:23" --to "2027-01-01 19:05"
+```
+
+Results are in `.factory/stats/times.csv`. Only Claude Code agents can be
+measured, and sleep is known on macOS only.
+
+**The Mac stays awake while the team works** (`scripts/factory-awake.sh`,
+started with the task and stopped at `closed`), on battery too. Once no agent
+has worked for 15 minutes it may sleep again. Keep the lid open: a closed lid
+always sleeps.
+
+**Two things to try, both off by default.** Measure a few tasks first, then
+change one at a time and compare with `--list`:
+
+- *A fresh team per task:* `scripts/factory-task.sh <project> --fresh "..."`
+  replaces the agents by new ones, which do not carry the history of earlier
+  tasks. They have to read the project again, which also takes time. With the
+  plugin: write `on` to the config file `fresh`. After a restart,
+  `factory-resume` always starts with new agents.
+- *A smaller team:* set `start = "on-demand"` on a role in `factory.toml`
+  (`architect` and `docs` are candidates). It starts only when a task needs it:
+  `scripts/factory-up.sh <project> --with architect`. `qa-2`, a second QA for
+  large rounds, already works this way.
 
 ## Restart resilience
 
@@ -522,9 +569,9 @@ else. See `retro/README.md` for the loop.
   (`herdr agent attach <name>`) before assuming it's done.
 - **Agent panes render blank or stale after the Mac slept** — macOS sleep
   stalls opencode's TUI event stream; after wake, views reset while the
-  sessions stay healthy (upstream: opencode #65150 / #60839). For unattended
-  runs keep the machine awake (`caffeinate -dimsu`), and verify agents through
-  their report files and git history — not pane renders. The orchestrator
+  sessions stay healthy (upstream: opencode #65150 / #60839). During a
+  task the factory keeps the Mac awake, except with the lid closed. Verify
+  agents through their report files and git history — not pane renders. The orchestrator
   brief already treats a stale pane as a display failure, not an agent
   failure.
 - **A role is missing after re-up** — should not happen: `factory-up` fills
@@ -667,3 +714,10 @@ else. See `retro/README.md` for the loop.
       the first visual milestone is a look-check the orchestrator surfaces,
       QA's pending human-eyes items travel with the verdict, and close-out
       notifications foreground them
+- [x] Speed pass (25 measured datadam tasks, 2027-01-01) — a third of the
+      time was checking, and the Mac fell asleep during work. Every task is
+      measured (`factory-stats.sh`), the Mac stays awake while the team works
+      (`factory-awake.sh`), waiting has one script (`factory-wait.sh`), risk
+      decides how much is checked (this replaces `qa: full|suite`, milestone
+      QA and the fast lane), and the GitHub loop left the foreman's brief.
+      Off until measured: `--fresh` and `start = "on-demand"`
