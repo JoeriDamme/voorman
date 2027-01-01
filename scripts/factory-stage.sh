@@ -22,6 +22,11 @@
 #   --label L      Override the workspace label from factory.toml.
 #   -h, --help     Show this help.
 #
+# Two things ride along on the phase, so nobody has to remember them:
+# - The moment is recorded in .factory/stats/events.tsv, and `closed` prints
+#   and saves where the time of the task went (factory-stats.sh).
+# - The machine is kept awake from `intake` until `closed` (factory-awake.sh).
+#
 # factory-task.sh reports task+intake at dispatch; the orchestrator
 # moves the phase at milestones (brief). Best-effort by design:
 # reporting failures warn but never stop a task loop.
@@ -33,7 +38,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=lib/herdr.sh
 source "$ROOT/scripts/lib/herdr.sh"
 
-usage() { sed -n '2,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,34p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 PROJECT=""
 PHASE=""
@@ -62,6 +67,21 @@ done
 [[ -d "$PROJECT" ]] || hr::die "not a directory: $PROJECT"
 [[ $CLEAR_TASK -eq 1 && -n "$TASK_SLUG" ]] \
   && hr::die "--clear-task and --task are mutually exclusive"
+
+# Before anything that needs Herdr: these must also work when the sidebar
+# cannot be reached. `kickoff` comes before a task, so it records nothing.
+event_slug="${TASK_SLUG:-$(hr::last_task "$PROJECT")}"
+if [[ "$PHASE" != "kickoff" && -n "$event_slug" ]]; then
+  hr::task_event "$PROJECT" "$event_slug" "$PHASE"
+  if [[ "$PHASE" == "closed" ]]; then
+    "$ROOT/scripts/factory-awake.sh" "$PROJECT" stop || true
+    "$ROOT/scripts/factory-stats.sh" "$PROJECT" "$event_slug" \
+      || hr::warn "the time of '$event_slug' could not be measured (non-fatal)"
+  else
+    "$ROOT/scripts/factory-awake.sh" "$PROJECT" start ${LABEL_OVERRIDE:+--label "$LABEL_OVERRIDE"} \
+      || hr::warn "could not keep the machine awake (non-fatal)"
+  fi
+fi
 
 hr::require jq python3 herdr
 hr::server_ready || hr::die "no reachable Herdr server"

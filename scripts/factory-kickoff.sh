@@ -113,9 +113,10 @@ GH_MODE_LINE="$(hr::gh_mode "$PROJECT")"
 GH_MODE="${GH_MODE_LINE%% *}"
 GH_REPO="$(hr::gh_repo "$PROJECT")"
 if [[ "$GH_MODE" == "off" && -z "$(hr::gh_wanted "$PROJECT")" && -n "$GH_REPO" ]]; then
-  GH_PROMPT_LINE="GitHub mode: undecided — origin points at GitHub ($GH_REPO), but no decision is recorded (.factory/github.toml is absent). Ask the human during the session (Kickoff mode, consent step — logistics, not direction): run the GitHub loop (issues + PRs on $GH_REPO), or local-only? Record the answer in the session record and write it to .factory/github.toml (mode = on|off) so no later session asks again. GitHub: dispatch the confirmed task under your brief's GitHub loop and start the listener (factory-listen.sh --launch) so issue comments reach you. Local-only: dispatch under the standard loop."
+  GH_PROMPT_LINE="GitHub mode: undecided — origin points at GitHub ($GH_REPO), but no decision is recorded (.factory/github.toml is absent). Ask the human during the session (Kickoff mode, consent step — logistics, not direction): run the GitHub loop (issues + PRs on $GH_REPO), or local-only? Record the answer in the session record and write it to .factory/github.toml (mode = on|off) so no later session asks again. GitHub: dispatch the confirmed task under the GitHub loop ($ROOT/roles/orchestrator-github.md) and start the listener (factory-listen.sh --launch) so issue comments reach you. Local-only: dispatch under the standard loop."
 else
   GH_PROMPT_LINE="GitHub mode: $GH_MODE_LINE (a task confirmed by the session is dispatched under it)"
+  [[ "$GH_MODE" != "on" ]] || GH_PROMPT_LINE="$GH_PROMPT_LINE. The GitHub loop is in $ROOT/roles/orchestrator-github.md."
 fi
 
 prompt_file="$(mktemp)"

@@ -180,3 +180,19 @@ hr::free_panes() {
     | jq -r --arg tab "$tab_id" \
       '.result.panes[] | select(.tab_id == $tab) | select((.agent // null) == null) | .pane_id'
 }
+
+
+# Record a moment of a task for factory-stats.sh: <time> TAB <slug> TAB <event>.
+# Best effort — measuring never stops a task.
+# Usage: hr::task_event <project> <task-slug> <event>
+hr::task_event() {
+  local file="$1/.factory/stats/events.tsv"
+  { mkdir -p "$(dirname "$file")" \
+    && printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$2" "$3" >> "$file"; } 2>/dev/null || true
+}
+
+# Slug of the task that was recorded last (empty if none).
+hr::last_task() {
+  [[ -s "$1/.factory/stats/events.tsv" ]] || return 0
+  tail -n 1 "$1/.factory/stats/events.tsv" | cut -f2
+}

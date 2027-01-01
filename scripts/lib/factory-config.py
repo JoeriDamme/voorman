@@ -2,7 +2,10 @@
 """Parse and validate factory.toml, emit normalised JSON for the shell scripts.
 
 Usage:
-    factory-config.py [--config PATH] [--project DIR]
+    factory-config.py [--config PATH] [--project DIR] [--with ROLE,ROLE|all]
+
+Roles with start = "on-demand" are left out of the output, roster and layout
+alike, unless --with names them. "on_demand" lists them all.
 
 Requires python >= 3.11 (tomllib).
 """
@@ -50,6 +53,8 @@ def main() -> None:
     parser.add_argument("--project", default=".",
                         help="target project directory; {project} in workspace_label "
                              "is replaced with its basename")
+    parser.add_argument("--with", dest="wanted", default="",
+                        help="on-demand roles to include: comma-separated ids, or 'all'")
     args = parser.parse_args()
 
     config_path = args.config or repo_root / "factory.toml"
@@ -110,8 +115,12 @@ def main() -> None:
         if not brief_path.read_text(encoding="utf-8").strip():
             die(f"role {role_id!r}: brief is empty: {brief_path}")
 
-        args = raw.get("args", [])
-        if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
+        start = raw.get("start", "always")
+        if start not in ("always", "on-demand"):
+            die(f"role {role_id!r}: start {start!r} invalid — must be 'always' or 'on-demand'")
+
+        extra_args = raw.get("args", [])
+        if not isinstance(extra_args, list) or not all(isinstance(a, str) for a in extra_args):
             die(f"role {role_id!r}: args must be a list of strings")
 
         skills = raw.get("skills", [])
@@ -125,7 +134,8 @@ def main() -> None:
             "brief": str(brief_path),
             "stage": raw.get("stage", ""),
             "skills": skills,
-            "args": args,
+            "args": extra_args,
+            "start": start,
         })
 
     # --- [layout] -----------------------------------------------------------
@@ -182,6 +192,23 @@ def main() -> None:
                 or not weight > 0:
             die(f"layout.row_weights[{rid!r}] must be a number greater than 0")
 
+    # --- on-demand roles ----------------------------------------------------
+    on_demand = [r["id"] for r in roles if r["start"] == "on-demand"]
+    if normalised_columns[0][0] in on_demand:
+        die(f"role {normalised_columns[0][0]!r} owns the team tab and cannot be on-demand")
+    wanted = {w.strip() for w in args.wanted.split(",") if w.strip()}
+    if "all" in wanted:
+        wanted = set(on_demand)
+    unknown = wanted - seen_ids
+    if unknown:
+        die(f"--with names unknown role(s): {sorted(unknown)}")
+    left_out = set(on_demand) - wanted
+    roles = [r for r in roles if r["id"] not in left_out]
+    kept_columns = [[i for i in column if i not in left_out] for column in normalised_columns]
+    # A column that became empty takes its split, and the ratio of it, along.
+    ratios = [r for r, column in zip(ratios, kept_columns[1:]) if column]
+    normalised_columns = [column for column in kept_columns if column]
+
     print(json.dumps({
         "factory": {
             "name": name,
@@ -191,6 +218,7 @@ def main() -> None:
         "defaults": {"agent_kind": default_kind},
         "project": str(project),
         "roles": roles,
+        "on_demand": on_demand,
         "layout": {
             "mode": mode,
             "columns": normalised_columns,

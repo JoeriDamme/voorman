@@ -13,6 +13,11 @@
 #   --dry-run     Print the resolved plan; change nothing (works offline).
 #   --no-briefs   Start agents without sending their role brief.
 #   --label L     Override the workspace label from factory.toml.
+#   --with R,R    Also start these on-demand roles (start = "on-demand" in
+#                 factory.toml), or "all". Agents that are live stay as they are.
+#   --fresh       Replace every live agent by a new one in the same place, so
+#                 it starts without the history of earlier tasks. Refused while
+#                 an agent is working or blocked.
 #   --no-listener Do not start the standing-presence listener (GitHub mode on).
 #   -h, --help    Show this help.
 #
@@ -36,15 +41,19 @@ DRY_RUN=0
 SEND_BRIEFS=1
 LABEL_OVERRIDE=""
 NO_LISTENER=0
+WITH=""
+FRESH=0
 PROJECT=""
 
-usage() { sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,31p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dry-run)   DRY_RUN=1 ;;
     --no-briefs) SEND_BRIEFS=0 ;;
     --label)     LABEL_OVERRIDE="${2:?--label requires a value}"; shift ;;
+    --with)      WITH="${2:?--with requires a value}"; shift ;;
+    --fresh)     FRESH=1 ;;
     --no-listener) NO_LISTENER=1 ;;
     -h|--help)   usage; exit 0 ;;
     -*)          hr::die "unknown option: $1 (see --help)" ;;
@@ -74,7 +83,7 @@ if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
 fi
 
 # ---------------------------------------------------------------- config ----
-CONFIG_JSON="$(python3 "$ROOT/scripts/lib/factory-config.py" --project "$PROJECT")" \
+CONFIG_JSON="$(python3 "$ROOT/scripts/lib/factory-config.py" --project "$PROJECT" --with "$WITH")" \
   || hr::die "factory.toml validation failed (see messages above)"
 
 FACTORY_NAME="$(jq -r '.factory.name' <<<"$CONFIG_JSON")"
@@ -98,6 +107,9 @@ else
   hr::info "workspace label: $LABEL | tab: $TAB_LABEL | roles: $role_count | columns: $column_count"
 fi
 hr::info "factory blueprint version: $FACTORY_VERSION"
+not_started="$(jq -r '(.on_demand - [.roles[].id]) | join(",")' <<<"$CONFIG_JSON")"
+[[ -z "$not_started" ]] \
+  || hr::info "on demand, not started now: $not_started (start with --with $not_started)"
 
 # GitHub mode (README "GitHub mode"): resolved once here; the dispatch
 # prompts (factory-task.sh, factory-kickoff.sh) re-resolve it for the foreman.
@@ -201,11 +213,9 @@ hr::info "        - mattpocock/skills  (engineering/productivity skills used by 
 hr::info "        - herdrdev/herdr --skill herdr  (Herdr control, required by the foreman)"
 required_skills="$(jq -r '[.roles[].skills[]] | unique | join(", ")' <<<"$CONFIG_JSON")"
 hr::info "      skills referenced by the roster: $required_skills"
-hr::info "  [ ] overnight/unattended runs: prevent macOS sleep (caffeinate -dimsu"
-hr::info "      in a terminal). Sleep blanks the agents' TUI views and Herdr's"
-hr::info "      state detection goes stale (opencode: known issues #65150/#60839;"
-hr::info "      other harnesses may vary); the team copes via artifact-first"
-hr::info "      verification, but quiet is better."
+hr::info "  [ ] overnight/unattended runs: keep the lid open. The Mac is kept awake"
+hr::info "      while the team works on a task (factory-awake.sh), but a closed lid"
+hr::info "      always sleeps, and then all work stops."
 
 # Canonical layout on a root pane: columns split right (optional ratios),
 # roles within a column stack downward. Fills role_pane[] for every roster
@@ -358,6 +368,45 @@ for ((i = 0; i < ${#roster_ids[@]}; i++)); do
   fi
 done
 
+# --fresh: an agent has no "start over" that works for every kind, so its pane
+# is replaced. Split first and close after: a tab never becomes empty, and the
+# new agent sits where the old one was.
+if [[ $FRESH -eq 1 ]]; then
+  # On-demand agents that are live but were not asked for are closed too: they
+  # carry the same history, and come back fresh with --with.
+  extra_panes=()
+  busy=""
+  while IFS=$'\t' read -r name pane status; do
+    [[ -n "$name" ]] || continue
+    case "$status" in working|blocked) busy="$busy $name($status)" ;; esac
+    roster_idx "$name" >/dev/null || extra_panes+=("$name=$pane")
+  done < <(jq -r --arg ws "$workspace_id" --argjson cfg "$CONFIG_JSON" '
+    ([$cfg.roles[].id] + $cfg.on_demand) as $ids
+    | .result.agents[] | select(.workspace_id == $ws)
+    | select(.name as $n | $ids | index($n))
+    | [.name, .pane_id, .agent_status] | @tsv' <<<"$(herdr agent list)")
+  [[ -z "$busy" ]] || hr::die "--fresh refused, agents are not finished:$busy
+Wait until they are done, or tear the team down with factory-down.sh."
+  for extra in ${extra_panes[@]+"${extra_panes[@]}"}; do
+    herdr pane close "${extra#*=}" >/dev/null 2>&1 \
+      || hr::die "--fresh: could not close ${extra%%=*} (pane ${extra#*=})"
+  done
+  for ((i = 0; i < ${#roster_ids[@]}; i++)); do
+    [[ "${role_live[$i]}" == "1" ]] || continue
+    old_pane="${role_pane[$i]}"
+    role_pane[$i]="$(hr::pane_split "$old_pane" down)"
+    herdr pane close "$old_pane" >/dev/null 2>&1 \
+      || hr::die "--fresh: could not close ${roster_ids[$i]} (pane $old_pane)"
+    role_live[$i]=0
+    # The name is free only when Herdr has noticed that the agent is gone.
+    for attempt in 1 2 3 4 5 6 7 8 9 10; do
+      [[ -n "$(hr::agent_pane_in "$workspace_id" "${roster_ids[$i]}")" ]] || break
+      sleep 1
+    done
+  done
+  hr::info "Fresh start: every live agent is replaced."
+fi
+
 missing=()
 for ((i = 0; i < ${#roster_ids[@]}; i++)); do
   [[ -z "${role_pane[$i]}" ]] && missing+=("${roster_ids[$i]}")
@@ -367,7 +416,7 @@ hr::info ""
 if [[ ${#missing[@]} -gt 0 ]]; then
   hr::info "Missing agents: ${missing[*]}"
 else
-  hr::info "All roles already live — nothing to start."
+  [[ $FRESH -eq 1 ]] || hr::info "All roles already live — nothing to start."
 fi
 
 # ------------------------------------------------- pass 2: place & start ---

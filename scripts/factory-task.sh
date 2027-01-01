@@ -16,6 +16,9 @@
 #   --slug SLUG        Task slug (default: derived from the task text).
 #   --task-file FILE   Read the task text from FILE (for long/multiline tasks).
 #   --label L          Override the workspace label from factory.toml.
+#   --fresh            Replace the live agents by new ones first, so the task
+#                      does not carry the history of earlier tasks. Refused
+#                      while an agent works. What they know is in .factory/.
 #   --watch            After dispatch, follow the orchestrator in bounded
 #                      chunks (4 min x 5) and notify on finish/stall.
 #   --dry-run          Print the resolved plan and prompt; send nothing.
@@ -38,15 +41,17 @@ SLUG=""
 LABEL_OVERRIDE=""
 WATCH=0
 DRY_RUN=0
+FRESH=0
 task_words=()
 
-usage() { sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,28p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --slug)       SLUG="${2:?--slug requires a value}"; shift ;;
     --task-file)  TASK_FILE="${2:?--task-file requires a value}"; shift ;;
     --label)      LABEL_OVERRIDE="${2:?--label requires a value}"; shift ;;
+    --fresh)      FRESH=1 ;;
     --watch)      WATCH=1 ;;
     --dry-run)    DRY_RUN=1 ;;
     -h|--help)    usage; exit 0 ;;
@@ -109,6 +114,10 @@ if [[ $DRY_RUN -eq 0 ]]; then
   hr::server_ready || hr::die "no reachable Herdr server. Start one first: run 'herdr' (or 'herdr server'), then re-run."
   workspace_id="$(hr::workspace_find "$LABEL")"
   [[ -n "$workspace_id" ]] || hr::die "no workspace '$LABEL' — provision the team first: scripts/factory-up.sh $PROJECT"
+  if [[ $FRESH -eq 1 ]]; then
+    "$ROOT/scripts/factory-up.sh" "$PROJECT" --label "$LABEL" --fresh \
+      || hr::die "no fresh team — nothing was dispatched"
+  fi
   # Workspace-scoped resolution: never a bare name lookup — that can resolve
   # to another factory's team (Herdr names are per-server). Dispatch through
   # the pane id, so work cannot route across projects.
@@ -135,7 +144,19 @@ GH_MODE_LINE="$(hr::gh_mode "$PROJECT")"
 GH_MODE="${GH_MODE_LINE%% *}"
 GH_PROMPT_LINE="GitHub mode: $GH_MODE_LINE."
 if [[ "$GH_MODE" == "on" ]]; then
-  GH_PROMPT_LINE="$GH_PROMPT_LINE Work the GitHub loop from your brief: decompose into units, create an issue per unit, land each through a PR with review verdicts, and merge in dependency order. Check the inbox first (factory-inbox.sh) — the human may have left input since the last task."
+  GH_PROMPT_LINE="$GH_PROMPT_LINE Work the GitHub loop: read $ROOT/roles/orchestrator-github.md first, then decompose into units, create an issue per unit, land each through a PR with review verdicts, and merge in dependency order. Check the inbox first (factory-inbox.sh) — the human may have left input since the last task."
+fi
+
+FRESH_LINE=""
+if [[ $FRESH -eq 1 ]]; then
+  previous="$(hr::last_task "$PROJECT")"
+  FRESH_LINE="
+This team was started fresh for this task: nobody remembers earlier work. What
+carries over is in the files. Read .factory/rules.md when it exists, not more.
+"
+  [[ -z "$previous" ]] || FRESH_LINE="$FRESH_LINE
+The last task was $previous: .factory/$previous/reports/orchestrator.md.
+"
 fi
 
 prompt_file="$(mktemp)"
@@ -147,13 +168,13 @@ Task slug: $SLUG
 Project:   $PROJECT
 Factory scripts: $ROOT/scripts
 $GH_PROMPT_LINE
-
+$FRESH_LINE
 Task:
 $TASK
 
 Run your standard loop from your brief: align autonomously (Decision policy),
 spec if non-trivial, decompose into tickets under .factory/$SLUG/tickets/,
-dispatch developers, run the gate (reviewer + qa), and close out per the
+dispatch developers, run the gate by risk, and close out per the
 Gate and close-out rules. Put every artifact for this task under
 .factory/$SLUG/ and carry the blueprint version in report headers.
 EOF
@@ -180,6 +201,7 @@ fi
 # resolves the same label, so pass it through explicitly).
 "$ROOT/scripts/factory-stage.sh" "$PROJECT" intake --task "$SLUG" --label "$LABEL" \
   >/dev/null 2>&1 || true
+[[ $FRESH -eq 0 ]] || hr::task_event "$PROJECT" "$SLUG" fresh
 hr::notify "task dispatched: $SLUG" "$PROJECT" none
 hr::info "Dispatched. Follow: herdr agent attach orchestrator"
 hr::info "Artifacts: $PROJECT/.factory/$SLUG/  |  closeout: .../reports/orchestrator.md"

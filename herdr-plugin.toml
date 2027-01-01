@@ -14,6 +14,7 @@
 #   task.md    task text for the task action — the project's own
 #              .factory/task.md works too and is preferred
 #   task-slug  slug override for the task action
+#   fresh      "on" gives every task action a team of new agents (default: off)
 #   retro-slug task slug for the retro action (default: newest .factory/ dir)
 #   kickoff    "off" disables the auto kickoff session when factory-start
 #              finds no task (default: on; the kickoff action ignores it)
@@ -22,7 +23,7 @@
 
 id = "voorman.team"
 name = "Voorman"
-version = "0.16.0"
+version = "0.17.0"
 min_herdr_version = "0.7.0"
 description = "Provision and run a standing team of role-based coding agents (foreman + architect, developers, reviewer, QA, docs) for a project."
 platforms = ["linux", "macos"]
