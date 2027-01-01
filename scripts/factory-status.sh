@@ -19,7 +19,7 @@ LABEL="${1:-}"
 hr::require jq herdr
 hr::server_ready || hr::die "no reachable Herdr server"
 
-CONFIG_JSON="$(python3 "$ROOT/scripts/lib/factory-config.py" --project "$PWD")"
+CONFIG_JSON="$(python3 "$ROOT/scripts/lib/factory-config.py" --project "$PWD" --with all)"
 ROSTER="$(jq -r '.roles[].id' <<<"$CONFIG_JSON")"
 
 # Roster membership check + join agent list against the roster.
@@ -40,7 +40,8 @@ while read -r id; do
     printf '%-14s %-10s %-9s %-8s %s\n' "$id" "$kind" "$status" "$pane" "$ws"
     found=$((found + 1))
   else
-    printf '%-14s %-10s %-9s %-8s %s\n' "$id" "-" "-" "-" "not running"
+    printf '%-14s %-10s %-9s %-8s %s\n' "$id" "-" "-" "-" \
+      "$(jq -r --arg name "$id" 'if .on_demand | index($name) then "on demand" else "not running" end' <<<"$CONFIG_JSON")"
   fi
 done <<<"$ROSTER"
 

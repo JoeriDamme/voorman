@@ -165,6 +165,10 @@ hr::info "== re-provisioning (factory-up) =="
 # foreman picks the most recent when several are in flight).
 resume_slug="$(printf '%s' "$TICKET_SUMMARY" | grep -oE 'task [a-z0-9_-]+:' | head -1 | sed 's/^task //; s/:$//')"
 
+GH_PROMPT_LINE="GitHub mode: $GH_MODE_LINE"
+[[ "${GH_MODE_LINE%% *}" != "on" ]] \
+  || GH_PROMPT_LINE="$GH_PROMPT_LINE. Read $ROOT/roles/orchestrator-github.md first: the GitHub loop is there."
+
 prompt_file="$(mktemp)"
 trap 'rm -f "$prompt_file"' EXIT
 cat > "$prompt_file" <<EOF
@@ -172,7 +176,7 @@ Resume dispatched via factory-resume.sh (factory blueprint version: $FACTORY_VER
 
 Project:   $PROJECT
 Factory scripts: $ROOT/scripts
-GitHub mode: $GH_MODE_LINE
+$GH_PROMPT_LINE
 
 The team was restarted mid-task. This is NOT a new task and NOT a kickoff —
 the work exists and the direction was already given. Run your brief's Resume

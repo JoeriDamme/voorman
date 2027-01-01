@@ -10,12 +10,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # Bash syntax for every script (they must stay bash 3.2-parseable).
-for f in "$ROOT"/scripts/*.sh "$ROOT"/scripts/lib/*.sh; do
+for f in "$ROOT"/scripts/*.sh "$ROOT"/scripts/lib/*.sh "$ROOT"/tests/*.sh; do
   bash -n "$f"
 done
 
 # The config parser compiles and the blueprint validates.
-python3 -m py_compile "$ROOT/scripts/lib/factory-config.py"
+python3 -m py_compile "$ROOT/scripts/lib/factory-config.py" "$ROOT/scripts/lib/factory-stats.py"
 python3 "$ROOT/scripts/lib/factory-config.py" --project "${1:-$ROOT}" >/dev/null
 
 # jq <= 1.6 lexes keywords (label, if, end, …) as tokens, so a $-variable
@@ -30,6 +30,9 @@ if kw_hits="$(grep -rnE "\\\$($jq_keywords)([^a-zA-Z0-9_]|$)" "$ROOT"/scripts/*.
   printf 'error: jq keyword used as a $-variable name (breaks jq <= 1.6):\n%s\n' "$kw_hits" >&2
   exit 1
 fi
+
+# Behavior of the scripts, against a fake Herdr.
+"$ROOT/tests/run.sh"
 
 # shellcheck when available (optional here: it is not installed by default).
 if command -v shellcheck >/dev/null 2>&1; then

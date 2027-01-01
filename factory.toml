@@ -65,7 +65,7 @@ mode = "tabs"
 columns = [
   ["orchestrator"],
   ["architect", "dev-1", "dev-2"],
-  ["reviewer", "reviewer-2", "qa", "docs"],
+  ["reviewer", "reviewer-2", "qa", "qa-2", "docs"],
 ]
 # column_ratios = [0.34, 0.33]
 
@@ -91,6 +91,9 @@ qa = 2
 # brief : markdown file with the role brief, sent as the agent's first prompt
 # kind  : optional per-role agent kind override (falls back to defaults)
 # args  : optional extra arguments passed to the agent executable
+# start : "always" (default), or "on-demand": only started when asked for, with
+#         factory-up.sh --with <id>. The foreman does that when a task needs the
+#         role. Candidates: architect and docs, which most tasks do not use.
 # skills: Matt Pocock skills (github.com/mattpocock/skills) this role relies on
 # ----------------------------------------------------------------------------
 
@@ -141,6 +144,16 @@ id = "qa"
 title = "QA Engineer"
 brief = "roles/qa.md"
 stage = "verify"
+skills = ["tdd", "diagnosing-bugs", "wizard"]
+
+# A second QA for a large round: the two split the test plan and run side by
+# side. It costs nothing until the foreman starts it.
+[[roles]]
+id = "qa-2"
+title = "QA Engineer (second)"
+brief = "roles/qa-2.md"
+stage = "verify"
+start = "on-demand"
 skills = ["tdd", "diagnosing-bugs", "wizard"]
 
 [[roles]]

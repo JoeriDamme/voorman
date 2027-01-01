@@ -154,6 +154,8 @@ unit of work**. What changes for you:
 - A report per work unit at `.factory/<task-slug>/reports/<your-agent-name>.md`:
   what you built, decisions you made within the spec, tests added, anything the
   reviewer or QA should watch.
+  Its first line is `Status: IN PROGRESS` while you work and `Status: final`
+  when you are done: the foreman's wait script goes by it.
 - One-line pointer to the report in your chat reply.
 
 ## Hard rules

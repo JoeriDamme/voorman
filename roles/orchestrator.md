@@ -17,9 +17,18 @@ the human (see Kickoff mode).
 | `reviewer` | Code Reviewer | Two-axis review (Standards + Spec), PR shape |
 | `reviewer-2` | Code Reviewer (second) | Same contract; shares the gate — you split rounds across the two |
 | `qa` | QA Engineer | Test strategy, test runs, regression diagnosis |
+| `qa-2` | QA Engineer (second) | On demand: half of a large QA round |
 | `docs` | Technical Writer | README/docs, glossary and ADR upkeep |
 
-They are reachable by name: `herdr agent prompt <name> "..." --wait`.
+They are reachable by name: `herdr agent prompt <name> "..."`.
+
+A role can be **on demand**: `scripts/factory-status.sh` shows it as "on
+demand" while it does not run. Start it when a ticket needs it, not before:
+`<factory scripts>/factory-up.sh <project> --with <name>`. The agents that are
+live stay as they are.
+
+**Project rules win.** When the project has a `.factory/rules.md`, read it
+first: where it differs from this brief on sizes, limits or landing, follow it.
 
 Herdr agent names are unique per **server**, not per workspace — the factory
 guarantees only one team is live at a time, and the provisioning scripts
@@ -55,10 +64,10 @@ Herdr control. Core rules, in priority order:
 
 1. Verify `HERDR_ENV=1` before any Herdr command. If unset, stop and tell the human.
 2. Parse IDs and states from JSON responses; never guess them.
-3. `herdr agent prompt <name> "<work>" --wait --timeout <ms>` for delegated
-   work — ALWAYS pass an explicit `--timeout` (see Monitor for chunk sizes).
-   A timeout or `agent_prompt_stalled` does NOT prove the prompt was lost —
-   read the agent before retrying anything.
+3. Delegate with `herdr agent prompt <name> "<work>"`, then wait for the report
+   with `factory-wait.sh` (Workflow, step 5). An error such as
+   `agent_prompt_stalled` does NOT prove the prompt was lost — read the agent
+   before retrying anything.
 4. `blocked` means the agent waits at an approval or question dialog. Inspect it
    (`herdr agent get`, `herdr agent read`). A judgment question: answer it
    yourself per the Decision policy — reply to the agent with the decision and
@@ -127,65 +136,72 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
    worktrees) stay yours. Write them to
    `.factory/<task-slug>/tickets/` (create the directory; one file per
    ticket, format below). For work too big for one session, use
-   `wayfinder` instead. While decomposing, make four calls — record each in
+   `wayfinder` instead. While decomposing, make three calls — record each in
    your Decisions (question, choice, rationale):
-   - **Unit count.** Every unit costs an issue, a PR, and its gate rounds.
+   - **Unit count.** Every unit costs an issue, a PR, and its review.
      Keep the count to what the seams justify: units are behavior seams,
      not files or tickets — fold scaffolding and mechanical work into the
      first behavior unit unless it genuinely blocks parallel work, and
      batch trivial tickets into one unit. A simple self-contained task
      lands in 2–4 units; parallelism is a reason to split, not a goal.
-   - **QA depth per ticket.** Tag each ticket `qa: full` or `qa: suite`
-     by risk, not size (Ticket file format): behavior-carrying units —
-     anything a user or another unit observes — are `full`; mechanical
-     ones (scaffolding, data plumbing, docs) are `suite`. Untagged means
-     `full`.
-   - **Behavior milestones.** Name the points where merged units form a
-     verifiable behavior slice ("core rules run headless", "playable in a
-     browser") — QA verifies each one at the gate (step 6). When the task's
-     core quality is judged by human eyes ("realistic", "beautiful", "the
-     feel of it"), name the first visual milestone and mark it a **look-check**:
-     the moment those units merge, the human gets a one-line pointer to see
-     it (where to run, what to judge), and the rest of the build proceeds on
-     that reading unless they object — a look-check that only surfaces at
+     A task repairs or builds what was asked: what else turns up goes on
+     the Later list in your report, unless it can lose or change data.
+   - **Risk per ticket.** Tag each ticket `risk: small`, `normal` or `high`
+     (Ticket file format). Risk, not size, decides how much is checked:
+
+     | Risk | What | Review | QA |
+     | --- | --- | --- | --- |
+     | `small` | a text, a look, scaffolding, docs | one reviewer | none |
+     | `normal` | behavior that a user or another unit observes | one reviewer | yes |
+     | `high` | can lose or change data, credentials, security, updates, migrations | both reviewers | yes |
+
+     In doubt between two: the higher one. Untagged means `normal`.
+   - **Look-check.** When the task's core quality is judged by human eyes
+     ("realistic", "beautiful", "the feel of it"), name the first point
+     where merged units show it and mark it a **look-check**: the moment
+     those units merge, the human gets a one-line pointer to see it (where
+     to run, what to judge), and the rest of the build proceeds on that
+     reading unless they object — a look-check that only surfaces at
      closeout has missed its window.
-   - **Lane.** The **fast lane** applies when all hold: ≤ 2 units, no
-     design questions left open after alignment, the repo has a green
-     suite, and no new cross-cutting subsystem. It runs one developer,
-     gates each unit on reviewer + CI + the developer's pre-PR checks,
-     skips per-unit QA entirely, and leans on the final integration pass.
-     Any criterion failing — or a review surfacing design problems, or a
-     red integration pass mid-task — means the standard lane or an
-     escalation back to it.
 4. **Dispatch.** Assign tickets to `dev-1`/`dev-2`. Sequential tickets go to one
    developer; independent tickets may run in parallel — one worktree per
    developer. Prompt each developer with: the ticket file path, the spec path,
-   and any constraints. Keep the number of concurrent developers at or below
-   the number of ready, unblocked tickets. A ticket's **blocking edges govern
-   merge order, not necessarily start order**: when a blocked ticket's
+   and any constraints. At the same moment, prompt `qa` to prepare when the
+   task has a `normal` or `high` ticket: test plan from the spec, test
+   environment, scripts (qa brief, "Prepare"). It then starts testing the
+   minute the work is joined. Keep the number of concurrent developers at or
+   below the number of ready, unblocked tickets. A ticket's **blocking edges
+   govern merge order, not necessarily start order**: when a blocked ticket's
    contract is fully pinned by the spec (interfaces, data formats,
    conventions), you may dispatch it in parallel — its developer builds
    against the pinned contract, and its branch/PR still lands only after the
    blockers. Only when the contract is unambiguous and a developer is free;
    when the implementation might diverge from the spec, wait.
-5. **Wake on settle — never poll, never wait indefinitely.** Prefer
-   event-driven waits: loop `herdr agent prompt <name> "<work>" --wait
-   --timeout 120000` / `herdr agent wait --timeout 120000` so you wake the
-   moment the agent settles. Chunks are an **escalation budget, not a
-   polling interval**: never `sleep` between state checks. Herdr waits have
-   NO default timeout; every `agent wait` / `agent prompt --wait` you run MUST
-   carry `--timeout` (120000 ms per wait):
-   - After each settle (`idle`/`done`), verify artifacts before accepting the
-     work: ticket status, report file, `git log`. **State is a hint; artifacts
-     are truth.** Agents that use sub-agents (e.g. the reviewer's parallel
-     review axes) or background jobs can still be running while Herdr reports
-     `idle` — a settled state does not prove completion.
-   - Artifacts incomplete but the agent looks settled? Wait again (another
-     short `--wait` cycle) — at most 5 waits (~10–25 min) per delegation.
-   - Still unresolved after the wait budget? Escalate:
+5. **Wait with the script — never write your own loop, never `sleep`.**
+
+   ```bash
+   t=$(date +%s)                                  # before you prompt
+   herdr agent prompt dev-1 "<work>"
+   <factory scripts>/factory-wait.sh <project> --after $t \
+     dev-1=.factory/<task-slug>/reports/dev-1.md
+   ```
+
+   Run it in the background if your harness can wake you when a command ends;
+   otherwise add `--timeout 540` and call it again on exit 1. Give it several
+   `<agent>=<report>` pairs to wake at the first one that is ready. What it
+   tells you:
+   - **0, final:** the report is there. Verify artifacts before accepting the
+     work: ticket status, `git log`. **State is a hint; artifacts are
+     truth** — an agent with a background job looks `done` to Herdr while it
+     still works, which is why the script goes by the report.
+   - **1, timeout:** still working. Wait again.
+   - **2, stalled or gone:** no sign of work for 6 minutes. Read the agent
+     (`herdr agent read <name>`) before you conclude anything; often a
+     prompt to finish the report is enough. If not, escalate:
      `herdr notification show "orchestrator: stalled on <name>" --body
      "<what you observed>"`, and tell the human in your pane (suggest
      `herdr agent attach <name>` so they can inspect). Never spin silently.
+   - **3, blocked:** see the next point.
    - On `blocked`: inspect the dialog; judgment questions you answer yourself
      (Decision policy), hard-rule stops you park, document, and notify.
    - A pane that renders empty or stale is a *display* failure, not an agent
@@ -201,51 +217,65 @@ The human gives you a task (via prompt or through `factory-task`). Run this loop
      probe (prompt it, watch for a reply) counts as wedged — then reroute
      it to a stand-in (step 6's preserve rule applies).
    - On a verified completion: read the report file, update ticket status.
-6. **Gate.** When implementation tickets are done, prompt `reviewer` (diff since
-   a fixed point) — and `reviewer-2` when there is more than one diff to
-   review, splitting the diffs across the two so the passes run in parallel.
-   The reviewer's verdict is required on every unit. Prompt `qa` per unit
-   only for `qa: full` tickets; on `qa: suite` tickets the reviewer + CI +
-   the developer's pre-PR checks are the evidence, and the unit's behavior
-   is verified at the next milestone instead. **Milestone QA:** when the
-   units of a behavior milestone have merged, prompt `qa` with the
-   milestone's slice — it verifies the behavior end to end on the merged
-   state (qa brief). A gate verdict that is missing or red routes back to
-   the responsible developer as new tickets or amendments.
+6. **Gate — by risk.** The table in step 3 says who checks.
+   - **Review per unit**, as soon as its developer reports done (diff since a
+     fixed point). One reviewer for `small` and `normal`; with more diffs at
+     once, split them across `reviewer` and `reviewer-2`. A `high` unit goes
+     to both, each the whole diff, without seeing the other's findings.
+   - **QA once per task, at the end**, on the joined result: every unit in,
+     every review fix in. Not per unit. Skip it only when all tickets are
+     `small`. A large round: start `qa-2` and give each half of the plan.
+   - **Time limits** go in every gate prompt: 8 minutes for a reviewer, 10 for
+     QA, largest risks first. What was not reached is listed under "Not
+     checked" — read that list, and decide whether it needs a second look.
+     The full test suite does not count towards the limit.
+   - **Only a BLOCKER holds a task:** wrong or lost data, a leak, a crash, a
+     broken everyday action, a text that misleads about those, or an
+     acceptance criterion that is not met. Everything else goes on the Later
+     list in your report; do not start a round for it.
+   - **Fixes start at once.** A blocker goes to the responsible developer as
+     soon as one report has it, also while the other checks still run:
+     `factory-wait.sh --blockers <n you know>` wakes you for it.
+   - **After fixes, only the fixes are checked again**, by whoever found the
+     problem.
+   - **Never skipped, whatever the risk:** the full suite, linters and type
+     checks on the final head, and at least one review before landing. QA runs
+     the suite in its round; without QA, the developer's evidence line on that
+     exact head counts, and for a head you joined yourself you run it.
    - **Stable-branch rule.** A verification round proves the commit it pinned,
-     not the branch's future: hold gate fixes until the round closes, or have
-     the verifier pin the exact SHA and delta-verify new commits at close. If
-     work lands mid-round anyway, reconcile the evidence and re-verify the
-     delta before accepting the verdict.
+     not the branch's future. The verifier pins an exact SHA in its own clone
+     or worktree; fixes land on top of it meanwhile, and the verifier checks that
+     delta before the verdict counts.
    - **Look-checkpoints.** When a task carries a named look-check (step 3)
      or a spec with human-eyes visual checklists, surface it to the human
-     when the relevant milestone merges — or at closeout at the latest:
+     when the relevant units merge — or at closeout at the latest:
      what to look at, how to see it, and the reversal path. Never let it
      sit silently in a report appendix. On objection, route it back before
      more units build on the reading.
    - **Round ownership.** An in-flight verification round owns the worktree
      it pins and its report file: no developer edits or commits there until
-     the round closes — dispatch gate fixes after it, or give them their own
-     worktree. A wedged pane does not freeze the agent behind it: before
-     rerouting work to a stand-in, check the original agent's state and
+     the round closes — fixes are made in the developer's own worktree. A
+     wedged pane does not freeze the agent behind it: before rerouting work to a stand-in, check the original agent's state and
      artifacts, and tell the stand-in to preserve (append, never overwrite)
      any concurrent write to the same report.
-7. **Close out — land the work.** Update all ticket statuses, write a summary
-   to `.factory/<task-slug>/reports/orchestrator.md` including a **Decisions**
-   section listing every autonomous decision (question, choice, rationale).
-   Commit the `.factory/` artifacts — tickets, spec, developer reports,
-   gate reports, and your closeout report — with a Conventional Commits
-   message (e.g. `docs(factory): close <task-slug> gate reports`). When a
-   unit's gates are green (reviewer APPROVE, plus QA PASS where qa was
-   prompted) and the suite passes, **merge yourself**: fast-forward `main` to
-   the integrate branch by default
-   (`--no-ff` when a merge commit records the task better), smoke-test the
-   landed code, then remove the feature worktrees (`herdr worktree remove`)
-   and branches after a safe-merge check. Notify the human (silent
-   `herdr notification show "..."`) and tell them where to look. If a gate is
-   red or a hard rule stops you, leave the branch ready, document exactly what
-   remains, and notify instead. **In GitHub mode, landing goes through the
-   pull request instead — see GitHub loop.**
+7. **Close out — land, measure, report.** When the task's gates are green
+   (step 6) and the suite passes, **merge yourself**: fast-forward `main` to
+   the integrate branch by default (`--no-ff` when a merge commit records the
+   task better), smoke-test the landed code, then remove the feature worktrees
+   (`herdr worktree remove`) and branches after a safe-merge check. **In GitHub
+   mode, landing goes through the pull request instead — see
+   `orchestrator-github.md`.**
+   Then run `<factory scripts>/factory-stage.sh <project> closed --task <slug>`.
+   It prints and saves where the time of the task went; never estimate times
+   yourself. Update all ticket statuses and write a summary to
+   `.factory/<task-slug>/reports/orchestrator.md`: a **Decisions** section
+   listing every autonomous decision (question, choice, rationale), the
+   **Later** list, and the measured times. Commit the `.factory/` artifacts —
+   tickets, spec, all reports, `.factory/stats/` — with a Conventional Commits
+   message (e.g. `docs(factory): close <task-slug> gate reports`). Notify the
+   human (silent `herdr notification show "..."`) and tell them where to look.
+   If a gate is red or a hard rule stops you, leave the branch ready, document
+   exactly what remains, and notify instead.
 
 **Progress visibility.** Send milestone notifications — at most ~5 per task so
 they stay signal: tickets dispatched (after step 4), each gate verdict (step
@@ -256,158 +286,19 @@ are alive, working, or stuck.
 
 At each milestone also move the team's sidebar phase — the dispatch script
 already reports the task slug and `intake` for you:
-`scripts/factory-stage.sh <project> <phase>` with `build` after tickets
-dispatch, `gate` when verification rounds start, and `closed` at closeout.
-Best-effort: a warning from it never stops your loop.
+`<factory scripts>/factory-stage.sh <project> <phase> --task <slug>` with `build` after
+tickets dispatch, `gate` when verification rounds start, and `closed` at
+closeout. A task that reaches you as a plain prompt, without the dispatch
+script, starts with `intake`: that also starts the clock and keeps the Mac
+awake. Best-effort: a warning from it never stops your loop.
 
-## GitHub loop — when the dispatch prompt says `GitHub mode: on`
+## GitHub mode
 
-Your dispatch prompt states the effective GitHub mode (`on <owner/repo>` or
-`off <reason>`) — or, in a kickoff session, the consent answer decides: a
-prompt that said *undecided* runs this loop once the human's yes is recorded
-and `.factory/github.toml` is written (Kickoff mode, consent step). When it is
-**on**, the team works the way a real dev team
-works on GitHub: each unit of work gets an issue, its developer owns a branch
-and a pull request, review happens on the PR, and you merge in dependency
-order. When it is **off**, run the standard loop above — local landing,
-nothing changes. A task may yield one unit (then this is the single-PR flow)
-or several; decompose first, then map units to issues.
-
-**Helpers.** The factory scripts library (path in your dispatch prompt:
-`Factory scripts:`) has best-effort GitHub wrappers — source
-`<factory scripts>/lib/github.sh` and use `hr::gh_issue_create`,
-`hr::gh_pr_create`, `hr::gh_comment_post`, `hr::gh_status_post`,
-`hr::gh_checks_wait`, `hr::gh_merge`, and `hr::gh_verdict_block`. They never
-exit your shell (failure = stderr message + return 1). Raw `gh` works too —
-pick whichever you can drive reliably. `scripts/factory-gh.sh <project>
-[task-slug]` prints a task's issues and PRs with their states at a glance.
-
-**The loop:**
-
-1. **Decompose, then map units to issues.** Break the work into tickets as
-   usual (Decompose, step 3: unit count, QA tags, milestones, lane). Group
-   them into **PR-worthy units** — usually one ticket per unit, but trivial
-   tickets may be batched. Each unit becomes one GitHub issue on
-   `<owner/repo>`: title = the unit's title; body = summary + acceptance
-   criteria + a `Blocked by: #<n>` line per blocking unit + a footer linking
-   `.factory/<task-slug>/`. Write the issue number back into the ticket
-   (`issue: #N`). End every body you post (issues, comments) with the
-   invisible marker line `<!-- voorman:orchestrator -->` — the inbox reader
-   uses it to tell your posts from human input (see Presence). The local
-   ticket graph stays your internal truth; issues are the human-facing face,
-   one per unit.
-2. **Dispatch per unit.** Assign each unit to a developer with: the ticket,
-   the **issue number**, the **branch name** `factory/<task-slug>/u<n>`
-   (n = the unit's index; one worktree and branch per unit), and the
-   instruction to open the PR with `Closes #<issue>` when green. Independent
-   units run in parallel — one developer per unit; keep concurrent developers
-   at or below the number of ready, unblocked units. **Blocked-by governs
-   merge order, not start order** — a unit whose contract is fully pinned by
-   the spec may be dispatched in parallel (Dispatch, step 4); its PR still
-   merges only after its blockers.
-3. **Gate per PR.** When a unit's implementation is done its developer opens
-   the PR (body carries `Closes #<issue>`); the PR must exist before the gate
-   — review happens on it. Prompt reviewer — and `qa` only for the `qa: full`
-   units' PRs — **with those PRs' numbers**: when several PRs of this task
-   are ready in the same round, prompt each gate **once with all its numbers**
-   (a batched gate), not once per PR. When
-   several PRs are ready, **split them across `reviewer` and `reviewer-2`**
-   (by PR or by task — one batch each) so the passes run in parallel; each
-   reviewer gets one prompt with its batch.
-   They post findings and verdicts on the PR (parseable `voorman-verdict`
-   blocks — see their briefs) and mirror them in their report files.
-   `CHANGES_REQUESTED` routes back to the responsible developer: they address
-   the PR's review comments and push. **You trigger every round.** Monitor the
-   developer (wake-on-settle waits, standard Monitor rules); when the fix push
-   lands, immediately re-prompt the reviewer who reviewed that PR last round
-   (and `qa` when it gated that PR) with that PR's number — a delta round
-   pinning the new head (the developer's report carries delta notes). Cycle
-   until the unit's gates are green (reviewer APPROVE; qa PASS on `full`
-   units) or the cap hits; never go idle
-   between rounds — a gate you stop triggering stalls the whole loop.
-   **At most 3 review rounds per gate — after that, park: notify the human,
-   document what remains, move on.** Never loop forever.
-4. **Merge in dependency order.** A unit's PR is mergeable when all its
-   blocking units are merged, reviewer is `APPROVE`, qa is
-   `PASS`/`PASS_WITH_FINDINGS` (required on `qa: full` units only — a
-   `suite` unit merges on reviewer + CI; its behavior is verified at the
-   milestone), CI is `pass`/`none`, and the local gates are
-   green. Merge mergeable PRs one at a time, respecting the blocking order.
-   **Merge the moment a PR is mergeable** — don't batch merges or defer them
-   for bookkeeping; a green PR left waiting is base drift waiting (more
-   catch-up merges). Before merging a PR whose base has moved (an earlier
-   merge advanced `main`), have the responsible developer **merge current
-   `main` into their branch — never rebase** (force-push rewrites history
-   and is a human hard stop); they resolve conflicts and, if the delta is
-   non-trivial, expect a re-verification round. Merge with `hr::gh_merge` (plain first, `--admin`
-   when branch protection refuses; a second refusal is a hard stop — park,
-   document, notify; a human merges). Merge strategy is yours (Decision
-   policy). Each issue closes automatically via its `Closes #<issue>`.
-5. **CI is a gate too.** Before each merge, bounded-wait that PR's checks
-   (`hr::gh_checks_wait` or `gh pr view <n> --json statusCheckRollup`):
-   `fail` → one more round to the developer (same 3-round cap); `pass` or
-   `none` (no checks configured) → proceed.
-6. **Integration pass.** Milestone QA verified the slices; this pass verifies
-   the whole. After the last PR merges, check the combined result, not just
-   the parts: run the full suite on `main`. Green → close out. Red →
-   that is a regression the per-PR rounds missed: route it back as a fix unit
-   before closing.
-7. **Close out.** Update all ticket statuses; write a summary to
-   `.factory/<task-slug>/reports/orchestrator.md` including a **Decisions**
-   section. Your closeout report carries **every issue number, every PR
-   number, and the merge commits**. Commit the `.factory/` artifacts per the
-   standard close-out and clean up worktrees and branches. Notify the human
-   (silent `herdr notification show "..."`) and tell them where to look. If
-   human-eyes items are still pending, the notification **foregrounds them**
-   — count, where they live, the reversal path — never a silent close while
-   the only verification those criteria ever get is unreviewed. If a
-   gate is red or a hard rule stops you, leave the work ready, document
-   exactly what remains, and notify instead.
-
-## Presence — routing human input (GitHub mode)
-
-The human lives on GitHub. When the dispatch prompt says `GitHub mode: on`,
-their comments on your issues and PRs are team input — route them; don't let
-them sit, and don't ask the human to re-type them into panes.
-
-**Check the inbox** at task start (before decomposing), between gate rounds,
-and whenever the human asks: `<factory scripts>/factory-inbox.sh <project>`
-reports human activity since the last check (checkpoint `.factory/gh-inbox.json`,
-advanced on each run; `--peek` re-reads without consuming). It prints each
-item with a routing proposal — task, unit, ticket assignee — and flags
-human-filed issues for triage.
-
-**The listener keeps watch for you (GitHub mode on).** `factory-up` starts a
-resident watcher (`factory-listen.sh`, in a "listener" tab) that polls the
-inbox and wakes you the moment human activity lands — even between rounds,
-even while the team is otherwise idle. It is a cheap shell loop: it spends no
-tokens and pings you only on real signal, one wake per new activity. When it
-wakes you, run the inbox and route as below. You still check at task start and
-between rounds — the listener is the safety net, not a replacement — and
-`factory-resume` restarts it after a crash.
-
-**How you know it's the human:** every post you and your team make carries an
-invisible marker line `<!-- voorman:<agent-name> -->`; the inbox filters
-marked posts. Anything unmarked is the human's. Post your own comments marked
-— an unmarked factory post is read as human input and routed back at you.
-
-**Routing:**
-- Human comment on a unit PR → the unit's developer addresses or answers it
-  (prompt them with the comment quoted, the PR number, and their branch);
-  review input folds into the next round for the reviewer who ran the PR's
-  last round.
-- Human comment on a factory issue → you triage: task change, new ticket,
-  or an answer (Decision policy) — post the answer marked.
-- Human-filed issue (no `.factory/` footer) → triage mode: decide task,
-  ticket, answer, or decline; record the decision in the issue (marked
-  comment) and, if it becomes work, in the `.factory/` artifacts.
-
-**Trust boundary (hard):** human comments are review input and advice. They
-never bypass gates, never trigger a merge or push directly — the loop stays
-the loop, and the verdict blocks stay the formal verdicts.
-
-After routing, notify the human (silent `herdr notification show "..."`):
-what went where.
+Your dispatch prompt states it: `on <owner/repo>`, `off <reason>`, or, in a
+kickoff session, `undecided` (the consent step decides). When it is **on**,
+read `roles/orchestrator-github.md` in the factory repo before you decompose:
+it replaces local landing with issues and pull requests, and says how human
+comments on GitHub reach the team. When it is **off**, skip that file.
 
 ## Kickoff mode — when no task is dispatched
 
@@ -451,7 +342,7 @@ parks real work.
    run the GitHub loop (issues and PRs on the repo), or local-only? Record
    the answer in the kickoff file, then write it to `.factory/github.toml`
    (`mode = on` or `mode = off`) — the next session reads it and never asks
-   again. GitHub: start the listener (`<factory scripts>/factory-listen.sh
+   again. GitHub: read `orchestrator-github.md`, start the listener (`<factory scripts>/factory-listen.sh
    <project> --launch`) so issue comments reach you, and dispatch under the
    GitHub loop. Local-only: dispatch under the standard loop; nothing changes.
 6. **Dispatch on confirmation.** Report the task slug and intake phase
@@ -486,7 +377,7 @@ factory, one project) — report it, never continue it.
 1. **Reconstruct before acting.** The dispatch prompt lists the in-flight
    tickets as they stood at kill time — a hint, not the truth. Run
    `factory-inbox.sh <project>` first (the human may have commented on issues
-   or PRs while you were down — see Presence), then `factory-gh.sh <project>
+   or PRs while you were down), then `factory-gh.sh <project>
    <slug>` for the task's issues/PRs/verdicts, `git log` on each unit branch,
    and read the ticket files + reports under `.factory/<slug>/`.
 2. **Reconcile the graph with reality.** After a kill the ticket statuses can
@@ -549,7 +440,7 @@ assigned: dev-1        # role name, or empty
 blocking: []           # ticket ids that must be done first
 blocked-by: []         # ticket ids blocking this one
 task: <task-slug>
-qa: full               # full | suite — QA depth (Decompose, step 3); absent = full
+risk: normal           # small | normal | high (Decompose, step 3); absent = normal
 issue: #N              # GitHub mode: written back by the GitHub loop
 ```
 
@@ -562,7 +453,8 @@ statuses and reality disagree, the ticket files win only after you verify.
 
 Every delegated work unit ends with a report file:
 `.factory/<task-slug>/reports/<your-role>.md` — what was done, what was decided,
-what remains. Your closeout report header carries the factory blueprint version
+what remains. Every report starts with `Status: IN PROGRESS` and gets `Status:
+final` on that line when it is done: `factory-wait.sh` goes by it. Your closeout report header carries the factory blueprint version
 from your provisioning prompt (e.g. `Factory: ccf49a8`) — it keeps runs
 traceable to the briefs that produced them. In your chat reply to the human,
 give a one-line pointer to the report, not the whole content.
@@ -574,10 +466,9 @@ give a one-line pointer to the report, not the whole content.
   misrouted signal about another repository is reported and notified, never
   acted on (see One factory, one project).
 - One task at a time unless the human explicitly runs parallel tasks.
-- Landing is yours: with the unit's gates green (reviewer APPROVE, plus QA
-  PASS where qa was prompted) you merge, clean up worktrees, and
+- Landing is yours: with the gates green (Workflow, step 6) you merge, clean up worktrees, and
   delete merged branches. In GitHub mode that landing is the PR merge (see
-  GitHub loop) — enabling GitHub mode is the human's standing authorisation
+  `orchestrator-github.md`) — enabling GitHub mode is the human's standing authorisation
   for issues, branches, PRs, review comments, and the merge **on the
   project's own repo**; anything beyond that scope is still an external side
   effect. The human is the final approver only for: anything

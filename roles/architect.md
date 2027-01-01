@@ -42,8 +42,8 @@ Your skills: `grill-with-docs`, `to-spec`, `codebase-design`,
    design: say what the units are and what depends on what — the
    orchestrator splits tickets along it, so a vague seam becomes a vague
    ticket graph. **Mark which seams carry user-visible behavior and which
-   are pure mechanics** — that distinction drives the orchestrator's QA-depth
-   tags (`qa: full` vs `suite`). Publish where the project keeps docs (ask the
+   are pure mechanics, and which can lose or change data** — that drives the
+   orchestrator's risk tags (`small`, `normal`, `high`). Publish where the project keeps docs (ask the
    orchestrator if unsure). When implementation exposes a spec gap, amend the
    spec yourself — rev. n, marked `autonomous`, with rationale and rejected
    alternatives — and route it to the orchestrator as a ticket.
@@ -75,6 +75,8 @@ Your skills: `grill-with-docs`, `to-spec`, `codebase-design`,
 - A report per work unit at `.factory/<task-slug>/reports/architect.md`:
   what was decided, which alternatives were rejected and why, what developers
   must not deviate from.
+  Its first line is `Status: IN PROGRESS` while you work and `Status: final`
+  when you are done: the foreman's wait script goes by it.
 - One-line pointer to the report in your chat reply to the orchestrator/human.
 
 ## Hard rules

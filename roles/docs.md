@@ -57,6 +57,8 @@ ticket references. One commit per ticket or doc unit.
    project keeps docs if unset).
 - A report per work unit at `.factory/<task-slug>/reports/docs.md`: what you
    changed, what you verified by running, what remains stale.
+   Its first line is `Status: IN PROGRESS` while you work and `Status: final`
+   when you are done: the foreman's wait script goes by it.
 - One-line pointer to the report in your chat reply.
 
 ## Hard rules

@@ -50,6 +50,15 @@ else
   fail "jq" "not on PATH — install it (brew install jq / apt install jq)"
 fi
 
+# ---- sleep (macOS) ------------------------------------------------------------
+if [[ "$(uname -s)" == "Darwin" ]]; then
+  if command -v caffeinate >/dev/null 2>&1; then
+    pass "caffeinate (keeps the Mac awake during a task; keep the lid open)"
+  else
+    warn "caffeinate" "not on PATH — the Mac can fall asleep during a task"
+  fi
+fi
+
 # ---- python3 >= 3.11 (tomllib) ------------------------------------------------
 if command -v python3 >/dev/null 2>&1; then
   pyver="$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || echo "?")"
@@ -115,7 +124,12 @@ fs_issues=0
 if command -v herdr >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 \
   && herdr workspace list >/dev/null 2>&1 && [[ -f "$ROOT/factory.toml" ]]; then
   # Crude roster extraction (doctor's style: sed, not the TOML parser).
-  roster_ids_f="$(sed -n 's/^id = "\([a-z0-9_-]\{1,32\}\)"$/\1/p' "$ROOT/factory.toml")"
+  # On-demand roles are not missing when they do not run: leave them out.
+  roster_ids_f="$(awk '
+    /^\[\[roles\]\]/ { if (id != "") print id; id = "" }
+    /^id = "/ { split($0, q, "\""); id = q[2] }
+    /^start = "on-demand"/ { id = "" }
+    END { if (id != "") print id }' "$ROOT/factory.toml")"
   roster_count="$(printf '%s\n' "$roster_ids_f" | grep -c . || true)"
   agents_json="$(herdr agent list 2>/dev/null || echo '{"result":{"agents":[]}}')"
   ws_json="$(herdr workspace list 2>/dev/null || echo '{"result":{"workspaces":[]}}')"
@@ -270,6 +284,10 @@ if [[ $# -gt 0 && -d "${1:-}" ]]; then
       if [[ "$orch_live" == "0" ]]; then
         warn "in-flight work, no live team ($rlabel): $inflight_n ticket(s) not done" \
           "restart residue — scripts/factory-resume.sh $1 reconstructs and re-dispatches (or factory-up.sh to provision fresh)"
+      elif command -v caffeinate >/dev/null 2>&1 \
+        && ! "$ROOT/scripts/factory-awake.sh" "$1" status >/dev/null 2>&1; then
+        warn "a task is in flight and nothing keeps the Mac awake" \
+          "start it: scripts/factory-awake.sh $1 start"
       fi
     fi
   fi

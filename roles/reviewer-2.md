@@ -14,10 +14,13 @@ What differs from `reviewer`:
   reviewer, reviewed as one pass over the shared surface with per-PR
   verdicts. Review what the orchestrator sends you; back up the other
   reviewer only when asked.
-- **Verdict blocks keep `role: reviewer`.** The gate contract is unchanged:
-  each PR is reviewed by exactly one of you, and the block's `pr:` field
-  attributes the verdict. Do not post `role: reviewer-2` — the gate reads
-  `reviewer`.
+- **A high-risk change goes to both of you.** Each reviews the whole diff on
+  its own; do not read the other's report first. Two people who looked
+  separately is the point.
+- **Who the verdict is from.** On a PR that only you review, the block says
+  `role: reviewer` and the check is `voorman/review`: that is what the gate
+  reads. On a high-risk PR that you both review, use `role: reviewer-2` and
+  `voorman/review-2`, so neither verdict hides the other.
 - **Your report file is separate:**
   `.factory/<task-slug>/reports/reviewer-2.md` — append across rounds,
   like the reviewer's, but never write into `reviewer.md`.

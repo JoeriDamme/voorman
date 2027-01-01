@@ -14,6 +14,8 @@
 #              project carries its own .factory/task.md (the preferred
 #              flow: drop the task into the repo, no config dir involved)
 #   task-slug  optional slug override for the task action
+#   fresh      set to "on" to replace the agents by new ones before each
+#              task action (factory-task.sh --fresh; default: off)
 #   retro-slug optional task slug for the retro action (default: the
 #              newest directory under the project's .factory/)
 #   kickoff    set to "off" to disable the auto kickoff session when
@@ -183,11 +185,10 @@ case "$ACTION" in
     fi
     echo "task: $task_file"
     slug="$(read_config task-slug)"
-    if [[ -n "$slug" ]]; then
-      exec "$ROOT/scripts/factory-task.sh" "$project" --task-file "$task_file" --slug "$slug"
-    else
-      exec "$ROOT/scripts/factory-task.sh" "$project" --task-file "$task_file"
-    fi
+    task_args=(--task-file "$task_file")
+    [[ -z "$slug" ]] || task_args+=(--slug "$slug")
+    [[ "$(read_config fresh)" != "on" ]] || task_args+=(--fresh)
+    exec "$ROOT/scripts/factory-task.sh" "$project" "${task_args[@]}"
     ;;
   kickoff)
     require_project
